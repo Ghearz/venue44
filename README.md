@@ -21,12 +21,12 @@ Environment variables to start with:
 
 | Name | Value |
 | --- | --- |
-| `DATABASE_URL` | Supabase > Connect > **Session pooler** > URI, with your database password filled in |
+| `DATABASE_URL` | Supabase > Connect > **Session pooler** > URI, with your database password in place of `[YOUR-PASSWORD]`, brackets included. A password of letters and numbers is safest |
 | `APP_URL` | `https://venue44.com` |
 | `DEMO_MODE` | `1` while you look around |
 | `ADMIN_EMAILS` | The email of whoever runs Venue 44 |
 
-Tables are created on the first start. `https://venue44.com/api/health` answers `{"ok":true}` when the database is connected.
+Tables are created on the first start. `https://venue44.com/api/health` answers `{"ok":true}` when the database is connected. If it can't connect, the site shows a page that says what to fix, and the runtime log says the same.
 
 **Demo mode** shows sample businesses, takes orders without charging, hides the site from search engines, and shows sign-in codes on screen so you can try it before email is set up. Staff codes are never shown on screen: they need email. Anyone can sign in as anyone in demo mode, so don't put real customers in it.
 

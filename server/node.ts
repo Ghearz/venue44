@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import nodemailer from 'nodemailer';
 import { Pool } from 'pg';
+import { explain, readAddress, type Target } from './database';
 import { createApp } from './app';
 import type { DB, Deps } from './deps';
 import { runJobs } from './orders';
@@ -38,21 +39,31 @@ server.use(secureHeaders({
 server.use('/api/*', bodyLimit({ maxSize: 16_000_000, onError: (c) => c.json({ error: 'Files can be up to 15 MB' }, 413) }));
 
 async function main() {
-  const missing = ['DATABASE_URL', 'APP_URL'].filter((k) => !env(k));
-  if (!env('DATABASE_URL')) {
-    // A page that says what is missing beats a crash nobody can read.
-    console.error('DATABASE_URL is not set, so the site cannot start.');
-    server.all('*', (c) => c.html(`<!doctype html><meta name="viewport" content="width=device-width"><title>Venue 44</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#202940;color:#fff;font:18px/1.5 system-ui;padding:24px"><h1 style="color:#F1DDB5">Almost there</h1><p>The app is running. Add ${missing.join(' and ')} to the environment variables in your hosting panel, then redeploy.</p>`, 503));
-    serve({ fetch: server.fetch, port });
-    return;
-  }
-  const local = /@(localhost|127\.0\.0\.1|\[::1\])/.test(env('DATABASE_URL')) || env('DATABASE_URL').includes('host=/');
-  const ca = env('DATABASE_CA').replace(/\\n/g, '\n');
-  if (!local && !ca) console.warn('DATABASE_CA is not set: the database connection is encrypted, but the server certificate is not checked.');
-  const pool = new Pool({ connectionString: env('DATABASE_URL').replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, ''), max: 8, ssl: local ? false : ca ? { ca } : { rejectUnauthorized: false } });
+  // The port opens first, so the host sees a running app and a visitor sees a page instead of a bare 503.
+  const notice = (title: string, text: string) => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Venue 44</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#202940;color:#fff;font:18px/1.5 system-ui;padding:24px"><h1 style="color:#F1DDB5">${title}</h1><p style="max-width:60ch">${text.replace(/[&<>]/g, (x) => `&#${x.charCodeAt(0)};`)}</p></html>`;
+  let answer: (r: Request, e: any) => Response | Promise<Response>;
+  const hold = (why: string) => { answer = () => new Response(demo || !env('DATABASE_URL') ? notice('Almost there', why) : notice('Back shortly', 'Venue 44 is starting up. Please try again in a few minutes.'), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }); };
+  hold('Venue 44 is starting. Reload this page in a minute.');
+  serve({ fetch: (r, e) => answer(r, e), port });
+  const stuck = (why: string) => { console.error(`Venue 44 is not open yet. ${why}`); hold(why); };
+  if (!env('DATABASE_URL')) return stuck(`Add ${['DATABASE_URL', 'APP_URL'].filter((k) => !env(k)).join(' and ')} to the environment variables in your hosting panel, then redeploy.`);
+
+  const socket = env('DATABASE_URL').includes('host=/');
+  let target: Target | undefined;
+  if (!socket) try { target = readAddress(env('DATABASE_URL')); } catch (e) { return stuck((e as Error).message); }
+  if (target?.note) console.warn(target.note);
+  const local = socket || target!.local, ca = env('DATABASE_CA').replace(/\\n/g, '\n');
+  if (!local && !ca) console.warn('DATABASE_CA is not set: the database connection is encrypted, but the server certificate is not checked. The site works without it.');
+  const where = target ? { host: target.host, port: target.port, user: target.user, password: target.password, database: target.database } : { connectionString: env('DATABASE_URL') };
+  const pool = new Pool({ ...where, max: 8, connectionTimeoutMillis: 15_000, ssl: local ? false : ca ? { ca } : { rejectUnauthorized: false } });
   pool.on('error', (e) => console.error('database connection dropped', e.message));
   const pg = drizzle(pool, { schema });
-  await migrate(pg, { migrationsFolder });
+  for (let wait = 5; ; wait = Math.min(wait * 2, 120)) {
+    try { await pool.query('select 1'); await migrate(pg, { migrationsFolder }); break; } catch (e) {
+      const why = explain(e, target); stuck(why.text); if (!why.retry) return;
+      console.log(`Trying the database again in ${wait} seconds.`); await new Promise((ok) => setTimeout(ok, wait * 1000));
+    }
+  }
   const db = pg as unknown as DB;
   await seedPrint(db, demo);
   if (demo) { await seedDemo(db); await seedRuns(db); } else if (on('REMOVE_SAMPLES')) await removeDemo(db);
@@ -85,7 +96,8 @@ async function main() {
   const shell = existsSync(join(web, 'index.html')) ? readFileSync(join(web, 'index.html'), 'utf8') : '<!doctype html><title>Venue 44</title><div id="root"></div>';
   server.route('/', pages(db, shell, url, demo));
 
-  serve({ fetch: server.fetch, port }, () => console.log(`Venue 44 is running on port ${port}. Payments: ${key ? 'Stripe' : demo ? 'test' : 'off'}. Email: ${smtp ? 'on' : 'off'}.`));
+  answer = (q, e) => server.fetch(q, e);
+  console.log(`Venue 44 is running on port ${port}. Payments: ${key ? 'Stripe' : demo ? 'test' : 'off'}. Email: ${smtp ? 'on' : 'off'}.`);
   let busy = false;
   const tick = async () => { if (busy) return; busy = true; try { await runJobs(deps); if (demo) await seedRuns(db); } catch (e) { console.error('jobs', e); } finally { busy = false; } };
   setInterval(tick, 10 * 60_000).unref();
