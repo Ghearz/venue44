@@ -10,12 +10,12 @@ export function readAddress(raw: string): Target {
   if (!m) throw new Error('DATABASE_URL is not a full database address. Copy the URI from Supabase, under Connect and then Session pooler. It starts with postgresql://');
   const [, login, place, name] = m, cut = login.indexOf(':'), user = plain(cut < 0 ? login : login.slice(0, cut));
   let password = cut < 0 ? '' : plain(login.slice(cut + 1));
-  if (!password || /^\[?\s*your[-_ ]?(database[-_ ]?)?password\s*\]?$/i.test(password)) throw new Error('DATABASE_URL still has the placeholder where the password goes. Put your database password there, without the square brackets.');
-  if (/^\[.+\]$/.test(password)) { password = password.slice(1, -1); note = 'The password in DATABASE_URL has square brackets around it. They belong to the placeholder, so they were left out.'; }
   const at = place.match(/^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/);
   if (!at) throw new Error('The server name in DATABASE_URL is not readable. Copy the whole URI from Supabase again.');
-  const host = at[1].replace(/^\[|\]$/g, '');
-  return { host, port: Number(at[2] || 5432), user, password, database: plain(name || 'postgres'), local: ['localhost', '127.0.0.1', '::1'].includes(host), note };
+  const host = at[1].replace(/^\[|\]$/g, ''); const local = ['localhost', '127.0.0.1', '::1'].includes(host);
+  if ((!password && !local) || /^\[?\s*your[-_ ]?(database[-_ ]?)?password\s*\]?$/i.test(password)) throw new Error('DATABASE_URL still has the placeholder where the password goes. Put your database password there, without the square brackets.');
+  if (/^\[.+\]$/.test(password)) { password = password.slice(1, -1); note = 'The password in DATABASE_URL has square brackets around it. They belong to the placeholder, so they were left out.'; }
+  return { host, port: Number(at[2] || 5432), user, password, database: plain(name || 'postgres'), local, note };
 }
 
 /** What went wrong in plain words, and whether trying again by itself could help. Wrong passwords are never retried: Supabase blocks a server that keeps guessing. */

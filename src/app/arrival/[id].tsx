@@ -27,18 +27,18 @@ export default function ArrivalPage() {
   const stops: Stop[] = [
     { time: hm(out?.loadedAt ?? out?.loadAt ?? a.startAt), title: `Loaded in ${a.shop.city}`, text: a.lines.map(counted).join(', '), done: Boolean(out?.loadedAt) || delivered },
     { time: hm(out?.arrivedAt ?? out?.etaAt ?? a.startAt), title: a.address || 'At your event', text: out?.driver ? `${who(out)} sets it in place` : `Delivered by ${a.shop.name}`, done: Boolean(out?.arrivedAt) || delivered },
-    ...(out ? [{ time: out.doneAt ? hm(out.doneAt) : '', title: out.photo ? 'In place' : 'A photo, sent to you', text: out.photo ? 'The photo is below' : 'So you can stay where you are', done: Boolean(out.doneAt) }] : []),
+    ...(out ? [{ time: out.doneAt ? hm(out.doneAt) : '', title: out.photo ? 'In place' : 'A photo, sent to you', text: out.photo ? 'The photo is below' : 'So you don’t have to wait by the door', done: Boolean(out.doneAt) }] : []),
     { time: hm(back?.etaAt ?? a.endAt), title: 'Picked up', text: `${dayName(back?.etaAt ?? a.endAt)}, by ${who(back)}`, done: finished },
   ].filter((s, i) => out || i > 0);
   return (
     <Page>
       <Stage style={{ marginBottom: wide ? 72 : 40 }}><Wrap style={{ paddingTop: wide ? 88 : 56, paddingBottom: wide ? 72 : 36, gap: 8 }}>
-        <T v="h3" level={1} color={c.white} style={{ fontSize: wide ? 24 : 19, lineHeight: wide ? 34 : 28 }}>{finished ? 'Picked up' : delivered ? `${partOfDay(time)}, we collect ${many ? 'them' : 'it'} at` : `${partOfDay(time)}, ${what.charAt(0).toLowerCase() + what.slice(1)} ${many ? 'arrive' : 'arrives'} at`}</T>
+        <View aria-live="polite" style={{ gap: 8 }}><T v="h3" level={1} color={c.white} style={{ fontSize: wide ? 24 : 19, lineHeight: wide ? 34 : 28 }}>{finished ? 'Picked up' : delivered ? `${partOfDay(time)}, we collect ${many ? 'them' : 'it'} at` : `${partOfDay(time)}, ${what.charAt(0).toLowerCase() + what.slice(1)} ${many ? 'arrive' : 'arrives'} at`}</T>
         <Big size={Math.min(360, w * (wide ? 0.27 : 0.42))}>{hm(time)}</Big>
-        {late !== 0 && <T v="strong" color={c.tan} style={{ fontSize: 18, lineHeight: 28 }}>{Math.abs(late)} minutes {late > 0 ? 'later' : 'earlier'} than planned</T>}
-        <T color={c.white} style={{ fontSize: 18, lineHeight: 28 }}>{say}</T>
+        {late !== 0 && <T v="strong" color={c.tan} style={{ fontSize: 18, lineHeight: 28 }}>{Math.abs(late)} minutes {late > 0 ? 'later' : 'earlier'} than planned. It was {hm(out!.arriveAt)}.</T>}
+        <T color={c.white} style={{ fontSize: 18, lineHeight: 28 }}>{say}</T></View>
       </Wrap></Stage>
-      <Wrap><Split side={<View style={{ gap: 16 }}>{a.lines.map((l, i) => <Pair key={i} label={l.name} value={String(l.quantity)} />)}<Pair label="From" value={a.shop.name} /><Pair label="Yours until" value={prettyWhen(a.endAt)} /><Row style={{ marginTop: 12 }}>{call ? <Btn kind="navy" onPress={() => Linking.openURL(`tel:${call.replace(/[^\d+]/g, '')}`)}>{`Call ${callName}`}</Btn> : null}<Btn kind="line" to={`/orders/${a.orderId}`}>See the order</Btn></Row></View>}>
+      <Wrap><Split side={<View style={{ gap: 16 }}>{a.lines.map((l, i) => <Pair key={i} label={l.name} value={String(l.quantity)} />)}<Pair label="From" value={a.shop.name} /><Pair label="Yours until" value={prettyWhen(a.endAt)} /><Row style={{ marginTop: 12 }}>{call ? <Btn kind="navy" onPress={() => Linking.openURL(`tel:${call.replace(/[^\d+]/g, '')}`)}>{`Call ${callName}`}</Btn> : null}{live?.driver?.phone ? <Btn kind="line" onPress={() => Linking.openURL(`sms:${live.driver!.phone.replace(/[^\d+]/g, '')}`)}>{`Text ${callName}`}</Btn> : null}<Btn kind="line" to={`/orders/${a.orderId}`}>See the order</Btn></Row></View>}>
         <Stops stops={stops} />
         {out?.photo && <View style={{ gap: 14 }}><Photo src={out.photo} label="Everything in place at your event" style={{ aspectRatio: wide ? 1.4 : 0.9 }} /><T color={c.soft}>Taken by {who(out)} at {hmFull(out.doneAt!)}</T></View>}
       </Split></Wrap>

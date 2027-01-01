@@ -5,7 +5,7 @@ import { secret } from './store';
 
 export const BASE = web ? '' : (process.env.EXPO_PUBLIC_API_URL || 'https://venue44.com').replace(/\/$/, '');
 const PREFIX = process.env.EXPO_PUBLIC_ASSET_PREFIX ?? '';
-export const media = (p: string) => (!p || /^(https?|data|blob):/.test(p) ? p : web && p.startsWith('/demo') ? PREFIX + p : BASE + p);
+export const media = (p: string) => (!p || /^(https?|data|blob|file|content):/.test(p) ? p : web && p.startsWith('/demo') ? PREFIX + p : BASE + p);
 
 export class ApiError extends Error { constructor(message: string, public status: number, public field?: string) { super(message); } }
 let token: string | null | undefined;

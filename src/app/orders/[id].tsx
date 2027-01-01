@@ -20,7 +20,7 @@ export default function OrderPage() {
       {o.isTest && <Notice>This is a test order. No card was charged.</Notice>}
       {o.status === 'expired' && <><T>The items went back on the shelf and you were not charged.</T><Btn to="/cart">Back to your cart</Btn></>}
       <Split side={<Panel><Pair label="Placed" value={prettyWhen(o.createdAt)} /><Pair label="Sales tax" value={money(o.taxCents)} /><Pair label="Delivery and shipping" value={money(o.deliveryCents)} /><Pair strong label="Total" value={money(o.totalCents)} />
-        {meta.insuranceUrl ? <><T v="h3">Event insurance</T><T color={c.soft}>Many venues ask for a one-day liability policy.</T><Btn small kind="line" to="/insurance">See options</Btn></> : null}<Btn small kind="line" to="/plan">Back to my events</Btn></Panel>}>
+        {meta.insuranceUrl ? <><T v="h3">Event insurance</T><T color={c.soft}>Your venue may ask for a one-day liability policy.</T><Btn small kind="line" to="/insurance">See options</Btn></> : null}<Btn small kind="line" to="/plan">Back to my events</Btn></Panel>}>
         <OrderView o={o} reload={reload} />
       </Split>
     </Wrap></Page>

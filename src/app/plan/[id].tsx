@@ -28,7 +28,7 @@ export default function EventPlan() {
     if (s.kind === 'print') { const r = e.printed.find((x) => x.slug === s.target); if (r) return r.status === 'proof' ? 'Proof waiting for you' : r.status === 'shipped' ? 'Shipped' : 'In the works'; }
     return '';
   };
-  const link = (s: Step): [string, string] | null => s.kind === 'quote' ? (note(s) ? ['See answers', '/inbox'] : ['Find someone', `/find?${new URLSearchParams({ category: s.target, guests: ['spaces', 'food'].includes(s.target) ? String(e.guests) : '', zip: e.zip })}`]) : s.kind === 'rent' ? ['Rent it', `/rentals?category=${encodeURIComponent(s.target)}`] : s.kind === 'print' ? ['Print it', `/print/${s.target}`] : s.target === 'insurance' ? ['Read more', '/insurance'] : null;
+  const link = (s: Step): [string, string] | null => s.kind === 'quote' ? (note(s) ? ['See answers', '/inbox'] : ['Find someone', `/find?${new URLSearchParams({ category: s.target, guests: ['spaces', 'food'].includes(s.target) ? String(e.guests) : '', zip: e.zip })}`]) : s.kind === 'rent' ? ['Rent it', `/rentals?category=${encodeURIComponent(s.target)}&guests=${e.guests}`] : s.kind === 'print' ? ['Print it', `/print/${s.target}`] : s.target === 'insurance' ? ['Read more', '/insurance'] : null;
   const today = todayCentral(), days = Math.round((Date.parse(e.date) - Date.parse(today)) / 86_400_000);
   const groups = [{ t: 'Do now', f: (d: string) => d <= today }, { t: 'This month', f: (d: string) => d > today && d <= addDays(today, 30) }, { t: 'Later', f: (d: string) => d > addDays(today, 30) }].map((g) => ({ t: g.t, list: list.filter((s) => s.status !== 'done' && g.f(addDays(e.date, -7 * s.weeks))) }));
   const left = e.budgetCents - e.spentCents;

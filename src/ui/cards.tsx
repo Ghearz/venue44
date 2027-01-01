@@ -26,8 +26,8 @@ export function BizCard({ b, pick }: { b: Biz; pick?: boolean }) {
     </View>
   );
 }
-export const ItemCard = ({ i }: { i: Item }) => (
-  <Go to={`/rentals/${i.id}`} label={`${i.name}, ${money(i.priceCents)} ${i.unit}`} style={{ gap: 14 }}>
+export const ItemCard = ({ i, guests }: { i: Item; guests?: string }) => (
+  <Go to={`/rentals/${i.id}${guests ? `?guests=${guests}` : ''}`} label={`${i.name}, ${money(i.priceCents)} ${i.unit}`} style={{ gap: 14 }}>
     <Photo src={i.photo} style={{ aspectRatio: 0.9 }} />
     <View style={{ gap: 2 }}><T v="h3">{i.name}</T><T color={c.soft}>{i.businessName}</T><T v="strong">{money(i.priceCents)} {i.unit}</T></View>
   </Go>

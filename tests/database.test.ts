@@ -10,6 +10,7 @@ describe('the database address', () => {
     expect(readAddress(`"${pooler('[Ab$1!]')}"`)).toMatchObject({ password: 'Ab$1!', note: expect.stringContaining('brackets') });
     expect(readAddress(`DATABASE_URL=${pooler('abc')}?sslmode=require`)).toMatchObject({ password: 'abc', database: 'postgres', note: '' });
     expect(readAddress('postgres://me:x@localhost/v44')).toMatchObject({ local: true, port: 5432, database: 'v44' });
+    expect(readAddress('postgres://postgres@127.0.0.1:5544/v44')).toMatchObject({ local: true, user: 'postgres', password: '' });
   });
   it('says what is wrong before connecting', () => {
     expect(() => readAddress(pooler('[YOUR-PASSWORD]'))).toThrow('placeholder'); expect(() => readAddress('https://abcd.supabase.co')).toThrow('not a full database address');

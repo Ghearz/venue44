@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { c, font } from '../../../brand/theme';
-import { api, useAction, useApi } from '../../../lib/api';
+import { c, font, web } from '../../../brand/theme';
+import { api, useAction, useApi, type ApiError } from '../../../lib/api';
 import { back, go } from '../../../lib/nav';
 import { useSession } from '../../../lib/session';
 import { counted, vehicleLabel } from '../../../shared/driving';
@@ -32,29 +32,46 @@ function Offer({ r, reload }: { r: Run; reload: () => void }) {
   </Column>;
 }
 function Proof({ r, done, cancel }: { r: Run; done: () => void; cancel: () => void }) {
-  const a = useAction(), [shot, setShot] = useState<{ id: string; url: string } | null>(null), h = Math.min(560, useWindowDimensions().height * 0.46);
-  const take = () => a.run(async () => { const f = await choose(false, true); if (!f) return; f.append('private', '1'); setShot(await api<{ id: string; url: string }>('/files', { body: f })); });
+  const [shot, setShot] = useState<{ form: FormData; uri: string } | null>(null), [state, setState] = useState<'' | 'sending' | 'waiting'>(''), [error, setError] = useState(''), sent = useRef(''), h = Math.min(560, useWindowDimensions().height * 0.46);
+  const take = async () => { setError(''); try { const f = await choose(false, true); if (!f) return; f.append('private', '1'); sent.current = ''; setState(''); setShot({ form: f, uri: f.uri ?? '' }); } catch { setError('The camera did not open. Allow it for Venue 44 in your phone’s settings, then try again.'); } };
+  // The photo stays on the phone until it is through, because back halls and barns have no signal.
+  const send = useCallback(async () => {
+    if (!shot) return; setState('sending'); setError('');
+    try {
+      if (!sent.current) sent.current = (await api<{ id: string }>('/files', { body: shot.form })).id;
+      await api(`/driver/runs/${r.id}/step`, { body: { to: 'done', photoId: sent.current } }); done();
+    } catch (e) { const code = (e as ApiError).status; if (code === 409) return done(); if (code === 0) return setState('waiting'); setState(''); setError((e as Error).message); }
+  }, [shot, r.id, done]);
+  useEffect(() => { if (state !== 'waiting') return; const t = setTimeout(send, 8_000); if (web) window.addEventListener('online', send); return () => { clearTimeout(t); if (web) window.removeEventListener('online', send); }; }, [state, send]);
   const first = r.load[0], name = r.load.length > 1 ? 'Everything, set' : first ? `${counted({ ...first, name: first.name.split(',')[0] })}, set` : 'All set';
-  return <Column foot={<View style={{ padding: 24, paddingTop: 12, gap: 14 }}>{a.error ? <Notice tone="bad">{a.error}</Notice> : null}<View style={{ flexDirection: 'row', gap: 12 }}>{shot ? <><Btn kind="cream" disabled={a.busy} onPress={take} style={{ flex: 1, minHeight: 72 }}>Retake</Btn><Btn busy={a.busy} onPress={() => a.run(() => api(`/driver/runs/${r.id}/step`, { body: { to: 'done', photoId: shot.id } })).then((x) => x && done())} style={{ flex: 2, minHeight: 72 }}>Send and finish</Btn></> : <><Btn kind="cream" onPress={cancel} style={{ flex: 1, minHeight: 72 }}>Back</Btn><Btn busy={a.busy} onPress={take} style={{ flex: 2, minHeight: 72 }}>Open camera</Btn></>}</View></View>}>
-    <Stage style={{ height: h }}>{shot ? <Photo src={shot.url} label="Your photo of the setup" style={{ width: '100%', height: '100%' }} /> : null}<View pointerEvents="none" style={{ position: 'absolute', left: 36, right: 36, top: 56, bottom: -4, borderWidth: 3, borderColor: shot ? c.white : c.cream, borderTopLeftRadius: 999, borderTopRightRadius: 999 }} /></Stage>
+  return <Column foot={<View style={{ padding: 24, paddingTop: 12, gap: 14 }}>{error ? <Notice tone="bad">{error}</Notice> : state === 'waiting' ? <Notice>No signal. Your photo is saved and sends by itself once you’re back in range. Keep this page open.</Notice> : null}<View style={{ flexDirection: 'row', gap: 12 }}>{shot ? <><Btn kind="cream" disabled={state === 'sending'} onPress={take} style={{ flex: 1, minHeight: 72 }}>Retake</Btn><Btn busy={state === 'sending'} onPress={send} style={{ flex: 2, minHeight: 72 }}>{state === 'waiting' ? 'Try now' : 'Send and finish'}</Btn></> : <><Btn kind="cream" onPress={cancel} style={{ flex: 1, minHeight: 72 }}>Back</Btn><Btn onPress={take} style={{ flex: 2, minHeight: 72 }}>Open camera</Btn></>}</View></View>}>
+    <Stage style={{ height: h }}>{shot ? <Photo src={shot.uri} label="Your photo of the setup" style={{ width: '100%', height: '100%' }} /> : null}<View pointerEvents="none" style={{ position: 'absolute', left: 36, right: 36, top: 56, bottom: -4, borderWidth: 3, borderColor: shot ? c.white : c.cream, borderTopLeftRadius: 999, borderTopRightRadius: 999 }} /></Stage>
     <View style={{ padding: 24, gap: 12 }}><T v="h1" style={{ fontSize: 46, lineHeight: 54 }} color={c.cream}>{name}</T><T color={c.onNavy} style={{ fontSize: 18, lineHeight: 27 }}>Fit it all in the frame. The host and {r.shop.name} both see this photo.</T></View>
   </Column>;
 }
 function Active({ r, reload }: { r: Run; reload: () => void }) {
   const a = useAction(), [sun, setSun] = useSun(), [late, setLate] = useState(false), [drop, setDrop] = useState(false), [photo, setPhoto] = useState(false), w = useWindowDimensions().width, wide = useWide();
   const t = target(r), ink = sun ? c.navy : c.white, quiet = sun ? c.soft : c.onNavy, line = sun ? 'line' : 'cream', canShift = ['taken', 'loaded'].includes(r.status) && !(r.leg === 'back' && r.status === 'loaded'), shifted = Math.round((Date.parse(r.etaAt) - Date.parse(r.arriveAt)) / 60_000);
+  // A bump on the road should not move the run on, so each step waits five seconds for an undo.
+  const [held, setHeld] = useState(false), step = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!held) return;
+    const now = () => step.current?.(), t = setTimeout(now, 5_000), s = AppState.addEventListener('change', (x) => { if (x === 'background') now(); });
+    return () => { clearTimeout(t); s.remove(); };
+  }, [held]);
+  useEffect(() => () => step.current?.(), []);
+  const undo = () => { step.current = null; setHeld(false); };
   if (photo) return <Proof r={r} done={reload} cancel={() => setPhoto(false)} />;
-  const press = () => { if (t.next === 'done' && r.leg === 'out') return setPhoto(true); void a.run(() => api(`/driver/runs/${r.id}/step`, { body: { to: t.next } })).then((x) => x && reload()); };
+  const press = () => { if (t.next === 'done' && r.leg === 'out') return setPhoto(true); step.current = () => { step.current = null; setHeld(false); void a.run(() => api(`/driver/runs/${r.id}/step`, { body: { to: t.next } })).then((x) => x && reload()); }; setHeld(true); };
   const who = t.atShop ? r.shop.name : r.host.name || 'the host', callText = `Call ${who.length > 14 ? 'the shop' : who}`;
-  return <Column sun={sun} foot={<Pressable role="button" accessibilityLabel={t.button} disabled={a.busy} onPress={press} style={({ pressed }) => ({ minHeight: 112, alignItems: 'center', justifyContent: 'center', backgroundColor: sun ? c.navy : c.tan, opacity: a.busy || pressed ? 0.75 : 1 })}><T v="h1" level={3} style={{ fontSize: 46, lineHeight: 56 }} color={sun ? c.white : c.navy}>{t.button}</T></Pressable>}>
+  return <Column sun={sun} foot={<View>{held && <View aria-live="polite" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 24, paddingRight: 12, minHeight: 64, backgroundColor: sun ? '#E6EAF2' : '#161D2E' }}><T v="strong" color={ink}>Hit it by accident?</T><Pressable role="button" onPress={undo} style={{ minHeight: 64, paddingHorizontal: 20, justifyContent: 'center' }}><T v="strong" color={sun ? c.navy : c.tan} style={{ fontSize: 18, textDecorationLine: 'underline' }}>Undo</T></Pressable></View>}<Pressable role="button" accessibilityLabel={t.button} disabled={a.busy || held} onPress={press} style={({ pressed }) => ({ minHeight: 112, alignItems: 'center', justifyContent: 'center', backgroundColor: sun ? c.navy : c.tan, opacity: a.busy || held || pressed ? 0.75 : 1 })}><T v="h1" level={3} style={{ fontSize: 46, lineHeight: 56 }} color={sun ? c.white : c.navy}>{held || a.busy ? 'Sending…' : t.button}</T></Pressable></View>}>
     <View style={{ backgroundColor: sun ? '#E6EAF2' : undefined }}>{sun ? <Route r={r} sun height={wide ? 240 : 236} /> : <Stage><View><Route r={r} height={wide ? 240 : 236} /></View></Stage>}
       <Pressable role="button" accessibilityLabel="Back to my runs" onPress={() => back('/driver')} style={{ position: 'absolute', left: 20, top: 20, height: 48, paddingHorizontal: 16, flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: sun ? c.white : c.navy }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 4l-8 8 8 8" stroke={ink} strokeWidth={2.4} fill="none" /></Svg><T v="strong" color={ink}>Stop {t.stop} of 2</T></Pressable>
       <Pressable role="switch" aria-checked={sun} accessibilityLabel="Bright sun colors" onPress={() => setSun(!sun)} style={{ position: 'absolute', right: 20, top: 20, height: 48, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: sun ? c.white : c.navy }}><T v="strong" color={ink}>{sun ? 'Night colors' : 'Bright sun'}</T></Pressable></View>
     <View style={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: 24 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}><Big size={Math.min(116, (wide ? 480 : w) * 0.28)} style={{ flexShrink: 0 }} color={sun ? c.navy : c.cream}>{hm(t.time)}</Big><View style={{ flex: 1, alignItems: 'flex-end', paddingBottom: 16, paddingLeft: 12 }}><T color={ink} style={{ textAlign: 'right' }}>{dayName(t.time)}</T><T color={shifted ? c.tan : ink} style={shifted ? { fontFamily: font.bold, ...(sun ? { color: c.bad } : {}) } : undefined}>{shifted ? `${Math.abs(shifted)} min ${shifted > 0 ? 'late' : 'early'}` : `${Math.max(1, Math.round(r.miles))} miles in all`}</T></View></View>
       <T v="h2" level={1} color={ink} style={{ fontSize: 34, lineHeight: 42 }}>{t.place.address || t.place.name || t.place.city}</T><T color={quiet} style={{ fontSize: 18, lineHeight: 27, marginTop: 4 }}>{[t.place.address && t.atShop ? r.shop.name : '', t.place.city].filter(Boolean).join(', ')}</T>
-      <T color={ink} style={{ fontSize: 18, lineHeight: 27, marginTop: 14 }}>{r.status === 'arrived' && r.leg === 'out' ? `Set in place: ${loadText(r)}` : `${t.atShop && r.leg === 'back' ? 'Bring back' : t.atShop || r.leg === 'back' ? 'Load' : 'Deliver'}: ${loadText(r)}`}</T>
-      {r.note ? <T color={ink} style={{ fontSize: 18, lineHeight: 27, marginTop: 8 }}>{r.note}</T> : null}
+      {(r.status === 'arrived' ? [1, 0] : [0, 1]).map((x) => x ? (r.note ? <T key="note" color={ink} style={{ fontSize: r.status === 'arrived' ? 20 : 18, lineHeight: 29, marginTop: 10, ...(r.status === 'arrived' ? { fontFamily: font.bold } : {}) }}>{r.note}</T> : null) : <T key="load" color={ink} style={{ fontSize: 18, lineHeight: 27, marginTop: 14 }}>{r.status === 'arrived' && r.leg === 'out' ? `Set in place: ${loadText(r)}` : `${t.atShop && r.leg === 'back' ? 'Bring back' : t.atShop || r.leg === 'back' ? 'Load' : 'Deliver'}: ${loadText(r)}`}</T>)}
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}><Btn kind={line} onPress={() => directions(t.place)} style={{ flex: 1 }}>Directions</Btn>{t.place.phone ? <Btn kind={line} onPress={() => call(t.place.phone)} style={{ flex: 1 }}>{callText}</Btn> : null}</View>
       <Row gap={24} style={{ marginTop: 10 }}>{canShift && <Btn small kind={sun ? 'quiet' : 'glow'} onPress={() => setLate(true)}>Change my arrival time</Btn>}{r.status === 'taken' && <Btn small kind={sun ? 'quiet' : 'glow'} onPress={() => setDrop(true)}>Give up this run</Btn>}</Row>
       {a.error && !late && !drop ? <View style={{ marginTop: 14 }}><Notice tone="bad">{a.error}</Notice></View> : null}
