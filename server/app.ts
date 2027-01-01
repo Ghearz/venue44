@@ -42,7 +42,7 @@ export function createApp(deps: Deps) {
   });
   app.notFound((c) => c.json({ error: 'We could not find that' }, 404));
 
-  app.get('/health', async (c) => { await db.execute(sql`select 1`); return c.json({ ok: true }); });
+  app.get('/health', async (c) => { await db.execute(sql`select 1`); return c.json({ ok: true, up: Math.round(process.uptime()) }); });
 
   /* Stripe calls this one, so it comes before the browser checks. */
   app.post('/webhooks/stripe', async (c) => {

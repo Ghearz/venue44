@@ -17,10 +17,16 @@ export const mediaSource = (p: string) => ({ uri: media(p), ...(!web && token &&
 
 export async function api<T = any>(path: string, o: { method?: string; body?: unknown } = {}): Promise<T> {
   const form = typeof FormData !== 'undefined' && o.body instanceof FormData;
-  let r: Response;
-  try {
-    r = await fetch(`${BASE}/api${path}`, { method: o.method ?? (o.body ? 'POST' : 'GET'), credentials: web ? 'same-origin' : 'omit', headers: { 'x-venue44': web ? 'web' : 'native', ...(await auth()), ...(o.body && !form ? { 'content-type': 'application/json' } : {}) }, body: form ? (o.body as FormData) : o.body ? JSON.stringify(o.body) : undefined });
-  } catch { throw new ApiError('We could not reach Venue 44. Check your connection and try again.', 0); }
+  let waited = 0;
+  let r!: Response;
+  // While the server is still starting, the request never reached the API, so sending it again is safe.
+  for (let wait = 1000; ; wait = Math.min(wait * 2, 4000)) {
+    try {
+      r = await fetch(`${BASE}/api${path}`, { method: o.method ?? (o.body ? 'POST' : 'GET'), credentials: web ? 'same-origin' : 'omit', headers: { 'x-venue44': web ? 'web' : 'native', ...(await auth()), ...(o.body && !form ? { 'content-type': 'application/json' } : {}) }, body: form ? (o.body as FormData) : o.body ? JSON.stringify(o.body) : undefined });
+    } catch { throw new ApiError('We could not reach Venue 44. Check your connection and try again.', 0); }
+    if (r.status !== 503 || r.headers.get('x-venue44-starting') !== '1' || (waited += wait) > 30_000) break;
+    await new Promise((ok) => setTimeout(ok, wait));
+  }
   const json = await r.json().catch(() => null);
   if (!r.ok) throw new ApiError(json?.error ?? 'Something went wrong. Try again in a minute.', r.status, json?.field);
   return json as T;
