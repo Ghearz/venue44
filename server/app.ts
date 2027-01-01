@@ -8,6 +8,7 @@ import { centralToUtc, checkFit, checkSignup, fits, miles, money, prettyDate, si
 import { admin, authRoutes, me, publicUser, withUser, type Env, type User } from './auth';
 import type { Deps } from './deps';
 import { canSeeRunPhoto, driverRoutes, runOut, runsFor } from './drivers';
+import { intakeRoutes, tellSignup } from './intake';
 import { cartSchema, isBookable, markPaid, placeOrder, price, refundBooking, runJobs, send, taken, tellBusiness, tellCustomer } from './orders';
 import * as s from './schema';
 import { fail, hoursFromNow, limiter, same, slugify, sniff } from './util';
@@ -415,7 +416,9 @@ export function createApp(deps: Deps) {
     const tier = TIERS.listed;
     let slug = slugify(b.name); const [clash] = await db.select({ id: s.businesses.id }).from(s.businesses).where(eq(s.businesses.slug, slug)); if (clash) slug += '-' + crypto.randomUUID().slice(0, 5);
     const [row] = await db.insert(s.businesses).values({ ...b, moreCategories: [], photos: b.photos.slice(0, tier.photos), city: zipCity(b.zip)!, slug, ownerId: u.id }).returning();
-    return c.json({ slug: row.slug, ...(await qualify(row)) }, 201);
+    const q = await qualify(row);
+    await tellSignup(deps, { email: u.email, kind: 'business', name: row.name, status: q.status, city: row.city });
+    return c.json({ slug: row.slug, ...q }, 201);
   });
   app.get('/business', async (c) => {
     const u = me(c); let b = await mine(u);
@@ -504,6 +507,7 @@ export function createApp(deps: Deps) {
   });
 
   driverRoutes(app, deps);
+  intakeRoutes(app, deps);
 
   /* ---------- Venue 44 staff ---------- */
   app.get('/admin', async (c) => {

@@ -6,7 +6,7 @@ import { go } from '../lib/nav';
 import { EVENT_TYPES, eventType, LAUNCH_ZIP } from '../shared/catalog';
 import { addDays, prettyDate, todayCentral, zipCity } from '../shared/rules';
 import { Big } from '../ui/day';
-import { Btn, Calendar, Chips, Field, Go, Page, Photo, Sheet, Stage, T, usePad, useWide } from '../ui/kit';
+import { Btn, Calendar, Chips, Field, Go, Page, Photo, Row, Sheet, Stage, T, usePad, useWide } from '../ui/kit';
 import { Header } from '../ui/shell';
 import { Word } from '../ui/word';
 
@@ -31,7 +31,7 @@ export default function Home() {
           <Word type={type} width={wide ? Math.min(800, inner * 0.57) : Math.min(inner * 0.9, 420)} />
           <View style={{ flex: wide ? 1 : undefined, gap: wide ? 36 : 28, maxWidth: 560 }}>
             <Text role="heading" {...({ 'aria-level': 1 } as object)} style={{ fontFamily: font.title, fontSize: headline, lineHeight: headline * 1.24, letterSpacing: -headline * 0.01, color: c.white }}>We’re planning a <Pick label="Kind of event" onPress={() => setEdit('type')}>{SAY[type]}</Pick> for <Pick label="Guests" onPress={() => setEdit('guests')}>{guests || '120'}</Pick> on <Pick label="Date" onPress={() => setEdit('date')}>{prettyDate(date, { month: 'long', day: 'numeric' })}</Pick> in <Pick label="Place" onPress={() => setEdit('zip')}>{city ?? 'Frisco'}</Pick>.</Text>
-            <View style={{ gap: 18, alignItems: 'flex-start' }}><Btn to={`/find?${q}`} style={{ minWidth: 230, alignSelf: wide ? 'flex-start' : 'stretch' }}>See who’s free</Btn><T color={c.white} style={{ maxWidth: 360 }}>Tap an underlined word to change it. We show the spaces, vendors and rentals open on your date.</T><Btn small kind="glow" to={`/plan/new?${q}`}>Or start with a checklist</Btn></View>
+            <View style={{ gap: 18, alignItems: 'flex-start' }}><Btn to={`/find?${q}`} style={{ minWidth: 230, alignSelf: wide ? 'flex-start' : 'stretch' }}>See who’s free</Btn><T color={c.white} style={{ maxWidth: 360 }}>Tap an underlined word to change it. We show the spaces, vendors and rentals open on your date.</T><Row><Btn small kind="glow" to={`/plan/new?${q}`}>Or start with a checklist</Btn><Btn small kind="glow" to={`/start?${q}`}>Or tell us, and we’ll plan it with you</Btn></Row></View>
           </View>
         </>, { flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'stretch', justifyContent: 'space-between', gap: wide ? Math.min(150, w * 0.08) : 40, paddingTop: wide ? 36 : 20 })}
       </Stage>

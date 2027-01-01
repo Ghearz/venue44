@@ -322,3 +322,49 @@ describe('events, files and accounts', () => {
     await db.insert(s.users).values({ email: 'staff@venue44.test', admin: true }).onConflictDoNothing();
   });
 });
+
+describe('plan with us', () => {
+  const ask = { name: 'Dana Reyes', email: 'Dana@x.test', phone: '', eventType: 'birthday', date: addDays(todayCentral(), 40), guests: 30, zip: '75034', budgetCents: 150000, needs: ['spaces', 'food'], details: 'Backyard or a small room, afternoon.', consent: true };
+  it('saves a request with no account, emails the person and staff, and staff can act on it', async () => {
+    const r = await call('/intake', { body: ask });
+    expect(r.status).toBe(201);
+    expect(r.json.ref).toHaveLength(8);
+    expect(mail.map((m) => m.to).sort()).toEqual(['dana@x.test', 'staff@venue44.test']);
+    const [row] = await db.select().from(s.inquiries).where(eq(s.inquiries.email, 'dana@x.test'));
+    expect(row.status).toBe('new');
+    expect(row.consentAt).toBeTruthy();
+    const customer = await signIn('someone@x.test');
+    expect((await call('/admin/intake', { as: customer })).status).toBe(403);
+    const { createHash } = await import('node:crypto'), staff = 'b'.repeat(64); const [boss] = await db.insert(s.users).values({ email: 'desk@venue44.test', admin: true }).returning();
+    await db.insert(s.sessions).values({ tokenHash: createHash('sha256').update(staff).digest('hex'), userId: boss.id, expiresAt: new Date(Date.now() + 1e7).toISOString() });
+    const list = await call('/admin/intake', { as: staff });
+    expect(list.json.events.some((e: any) => e.id === row.id)).toBe(true);
+    expect((await call(`/admin/intake/${row.id}`, { as: staff, body: { status: 'contacted', note: 'Called, sent two rooms' } })).status).toBe(200);
+    expect((await db.select().from(s.inquiries).where(eq(s.inquiries.id, row.id)))[0].staffNote).toBe('Called, sent two rooms');
+    expect((await call(`/admin/intake/${row.id}`, { as: staff, body: { status: 'delete' } })).status).toBe(200);
+    expect(await db.select().from(s.inquiries).where(eq(s.inquiries.id, row.id))).toHaveLength(0);
+  });
+  it('needs consent and a North Texas ZIP, and quietly drops bots', async () => {
+    expect((await call('/intake', { body: { ...ask, email: 'b@x.test', consent: false } })).status).toBe(400);
+    expect((await call('/intake', { body: { ...ask, email: 'c@x.test', zip: '10001' } })).status).toBe(400);
+    const before = (await db.select().from(s.inquiries)).length;
+    expect((await call('/intake', { body: { ...ask, email: 'bot@x.test', website: 'http://spam.test' } })).status).toBe(201);
+    expect((await db.select().from(s.inquiries)).length).toBe(before);
+    expect(mail).toHaveLength(0);
+  });
+  it('cannot be sent from another site', async () => {
+    const r = await app.request('/api/intake', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ask) });
+    expect(r.status).toBe(403);
+  });
+});
+
+describe('sign-up receipts', () => {
+  it('emails a new driver and staff when someone signs up to drive', async () => {
+    const t = await signIn('receipt@x.test');
+    mail = [];
+    const r = await call('/driver', { as: t, body: { kind: 'solo', name: 'Receipt Driver', phone: '4695550188', zip: '75034', radiusMiles: 20, vehicle: 'van', crew: 1 } });
+    expect(r.status).toBe(201);
+    expect(mail.map((m) => m.to)).toContain('receipt@x.test');
+    expect(mail.map((m) => m.to)).toContain('staff@venue44.test');
+  });
+});

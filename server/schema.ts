@@ -116,3 +116,12 @@ export const reports = pgTable('reports', {
 export const blocks = pgTable('blocks', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }), blockedId: uuid('blocked_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
 }, (t) => [primaryKey({ columns: [t.userId, t.blockedId] })]);
+
+/** "Plan my event" requests that go to Venue 44 staff, before or alongside matching with businesses. No account needed. */
+export const inquiries = pgTable('inquiries', {
+  id: id(), name: text('name').notNull(), email: text('email').notNull(), phone: text('phone').notNull().default(''),
+  eventType: text('event_type').notNull(), date: date('date', { mode: 'string' }), guests: integer('guests'), zip: text('zip').notNull(), budgetCents: integer('budget_cents'),
+  needs: jsonb('needs').$type<string[]>().notNull().default([]), details: text('details').notNull().default(''),
+  status: text('status').$type<'new' | 'contacted' | 'matched' | 'closed'>().notNull().default('new'), staffNote: text('staff_note').notNull().default(''),
+  consentAt: at('consent_at').notNull(), createdAt: created(),
+}, (t) => [index('inquiries_status').on(t.status, t.createdAt)]);

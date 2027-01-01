@@ -30,7 +30,7 @@ export default function Find() {
       <ChipRow><Chip on={!cat} onPress={() => pick()}>Everyone</Chip>{CATEGORIES.map((x) => <Chip key={x.id} on={cat?.id === x.id} onPress={() => pick(x.id)}>{x.label}</Chip>)}</ChipRow>
       {error ? <Problem error={error} retry={reload} /> : !data ? <Loading tall /> : (
         <Wrap style={{ opacity: loading ? 0.5 : 1, gap: 32 }}>
-          {data.businesses.length ? <Grid min={290} gap={40}>{data.businesses.map((b) => <BizCard key={b.id} b={b} pick />)}</Grid> : <Empty title="No one matches that yet" text="Try fewer guests, a wider search, or another category. New businesses join every week as we open up North Texas."><Btn kind="line" onPress={() => { setQ(''); setGuests(''); setDate(''); pick(); }}>Clear the filters</Btn></Empty>}
+          {data.businesses.length ? <Grid min={290} gap={40}>{data.businesses.map((b) => <BizCard key={b.id} b={b} pick />)}</Grid> : <Empty title="No one matches that yet" text="Try fewer guests, a wider search, or another category. New businesses join every week as we open up North Texas."><Btn kind="line" onPress={() => { setQ(''); setGuests(''); setDate(''); pick(); }}>Clear the filters</Btn><Btn to="/start">Tell us, and we’ll find someone</Btn></Empty>}
           {(page > 0 || data.more) && <View style={{ flexDirection: 'row', gap: 12 }}>{page > 0 && <Btn small kind="line" onPress={() => setPage(page - 1)}>Previous</Btn>}{data.more && <Btn small kind="line" onPress={() => setPage(page + 1)}>Next</Btn>}</View>}
         </Wrap>)}
     </Page>

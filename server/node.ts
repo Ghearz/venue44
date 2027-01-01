@@ -13,6 +13,7 @@ import { Pool } from 'pg';
 import { explain, readAddress, type Target } from './database';
 import { createApp } from './app';
 import type { DB, Deps } from './deps';
+import { forgetOldInquiries } from './intake';
 import { runJobs } from './orders';
 import { pages } from './pages';
 import { lookupPermit } from './permit';
@@ -99,7 +100,7 @@ async function main() {
   answer = (q, e) => server.fetch(q, e);
   console.log(`Venue 44 is running on port ${port}. Payments: ${key ? 'Stripe' : demo ? 'test' : 'off'}. Email: ${smtp ? 'on' : 'off'}.`);
   let busy = false;
-  const tick = async () => { if (busy) return; busy = true; try { await runJobs(deps); if (demo) await seedRuns(db); } catch (e) { console.error('jobs', e); } finally { busy = false; } };
+  const tick = async () => { if (busy) return; busy = true; try { await runJobs(deps); await forgetOldInquiries(deps); if (demo) await seedRuns(db); } catch (e) { console.error('jobs', e); } finally { busy = false; } };
   setInterval(tick, 10 * 60_000).unref();
   void tick();
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => void pool.end().finally(() => process.exit(0)));

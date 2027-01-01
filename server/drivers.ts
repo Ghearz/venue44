@@ -7,6 +7,7 @@ import { admin, me, type Env, type User } from './auth';
 import type { DB, Deps } from './deps';
 import { send, tellBusiness, tellCustomer } from './orders';
 import * as s from './schema';
+import { tellSignup } from './intake';
 import { fail } from './util';
 
 type Run = typeof s.runs.$inferSelect;
@@ -78,7 +79,9 @@ export function driverRoutes(app: Hono<Env>, deps: Deps) {
     if (await find(u)) fail(409, 'You are already signed up to drive');
     await papers(u, [b.licenseDocId, b.insuranceDocId]);
     const [d] = await db.insert(s.drivers).values({ ...b, company: b.kind === 'company' ? b.company : '', userId: u.id, city: zipCity(b.zip)! }).returning();
-    return c.json(await qualify(d), 201);
+    const q = await qualify(d);
+    await tellSignup(deps, { email: u.email, kind: 'driver', name: d.company || d.name, status: q.status, city: d.city });
+    return c.json(q, 201);
   });
   app.put('/driver', async (c) => {
     const u = me(c), d = await mine(u), b = body.parse(await c.req.json());
