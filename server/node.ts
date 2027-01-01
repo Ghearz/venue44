@@ -13,6 +13,7 @@ import { Pool } from 'pg';
 import { explain, readAddress, type Target } from './database';
 import { createApp } from './app';
 import type { DB, Deps } from './deps';
+import { graphMail } from './graphmail';
 import { forgetOldInquiries } from './intake';
 import { runJobs } from './orders';
 import { pages } from './pages';
@@ -69,19 +70,22 @@ async function main() {
   await seedPrint(db, demo);
   if (demo) { await seedDemo(db); await seedRuns(db); } else if (on('REMOVE_SAMPLES')) await removeDemo(db);
 
+  const graph = env('MS_CLIENT_ID') ? graphMail({ tenant: env('MS_TENANT_ID'), clientId: env('MS_CLIENT_ID'), secret: env('MS_CLIENT_SECRET'), from: env('MAIL_FROM').replace(/^.*<|>.*$/g, '').trim() }) : null;
+  if (graph && (!env('MS_TENANT_ID') || !env('MS_CLIENT_SECRET') || !env('MAIL_FROM'))) console.error('Microsoft email needs MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET and MAIL_FROM together.');
   const smtp = env('SMTP_HOST') ? nodemailer.createTransport({ host: env('SMTP_HOST'), port: Number(env('SMTP_PORT') || 465), secure: Number(env('SMTP_PORT') || 465) === 465, auth: { user: env('SMTP_USER'), pass: env('SMTP_PASS') } }) : null;
   const key = env('STRIPE_SECRET_KEY'), secret = env('STRIPE_WEBHOOK_SECRET');
   if (key && !secret) throw new Error('STRIPE_SECRET_KEY is set but STRIPE_WEBHOOK_SECRET is not. Without it, paid orders would never be confirmed.');
   const deps: Deps = {
     db,
     mail: async (to, subject, text) => {
+      if (graph) return graph(to, subject, text);
       if (!smtp) { if (demo) { console.log(`[email not sent] to ${to}: ${subject}`); return; } throw new Error('SMTP_HOST is not set'); }
       await smtp.sendMail({ from: env('MAIL_FROM') || `Venue 44 <${env('SMTP_USER')}>`, to, subject, text });
     },
     payments: key ? stripePayments(key, secret, url) : null,
     lookupPermit: lookupPermit(env('COMPTROLLER_API_KEY')),
     config: {
-      url, testPayments: demo && !key, showCodes: demo && !smtp, secureCookies: url.startsWith('https'),
+      url, testPayments: demo && !key, showCodes: demo && !smtp && !graph, secureCookies: url.startsWith('https'),
       adminEmails: env('ADMIN_EMAILS').toLowerCase().split(/[,\s]+/).filter(Boolean),
       reviewLogin: env('REVIEW_EMAIL') && /^\d{6}$/.test(env('REVIEW_CODE')) ? { email: env('REVIEW_EMAIL').toLowerCase(), code: env('REVIEW_CODE') } : null,
       jobSecret: env('JOB_SECRET'), insuranceUrl: env('INSURANCE_URL'),
@@ -98,7 +102,7 @@ async function main() {
   server.route('/', pages(db, shell, url, demo));
 
   answer = (q, e) => server.fetch(q, e);
-  console.log(`Venue 44 is running on port ${port}. Payments: ${key ? 'Stripe' : demo ? 'test' : 'off'}. Email: ${smtp ? 'on' : 'off'}.`);
+  console.log(`Venue 44 is running on port ${port}. Payments: ${key ? 'Stripe' : demo ? 'test' : 'off'}. Email: ${graph ? 'Microsoft' : smtp ? 'on' : 'off'}.`);
   let busy = false;
   const tick = async () => { if (busy) return; busy = true; try { await runJobs(deps); await forgetOldInquiries(deps); if (demo) await seedRuns(db); } catch (e) { console.error('jobs', e); } finally { busy = false; } };
   setInterval(tick, 10 * 60_000).unref();

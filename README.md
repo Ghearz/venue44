@@ -32,7 +32,7 @@ Tables are created on the first start. `https://venue44.com/api/health` answers 
 
 ## Before real customers
 
-1. **Email.** Make a mailbox in Hostinger and fill in the `SMTP_` names from `.env.example`.
+1. **Email.** With Microsoft 365: register an app in Entra with the Graph application permission `Mail.Send`, limit it to the sending mailbox (Exchange RBAC for Applications), and set `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` and `MAIL_FROM`. Or make a mailbox in Hostinger and fill in the `SMTP_` names from `.env.example`.
 2. **Stripe.** Turn on Connect. Create a restricted key that can write Checkout Sessions, Prices, Products, Subscriptions, Customer portal, Refunds, Transfers, Connected accounts and Account links, and read PaymentIntents. Add a webhook to `https://venue44.com/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `charge.dispute.created`. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Plan prices are created in Stripe the first time someone subscribes. Try everything in a Stripe sandbox first.
 3. **Print prices.** Sign in as staff, open `/admin`, and set each price from your 4over cost. Products are off until you switch them on. Orders wait in the staff page for someone to place with 4over.
 4. **Samples.** Turn `DEMO_MODE` off and set `REMOVE_SAMPLES=1` for one start.
