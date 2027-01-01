@@ -10,3 +10,4 @@ dist/
 /preview
 .pgdata/
 expo-env.d.ts
+/public/maplibre-worker.mjs

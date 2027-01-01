@@ -8,6 +8,8 @@ import type { DB, Deps } from '../server/deps';
 import init from '../server/migrations/0000_init.sql';
 import lock from '../server/migrations/0001_lock_public_api.sql';
 import drivers from '../server/migrations/0002_drivers.sql';
+import intake from '../server/migrations/0003_intake.sql';
+import live from '../server/migrations/0004_live_map.sql';
 import * as s from '../server/schema';
 import { addDays, todayCentral } from '../src/shared/rules';
 import { seedDemo, seedPrint, seedRuns } from '../server/seed';
@@ -33,7 +35,7 @@ async function main() {
   const zipped = Uint8Array.from(atob(await packed.text()), (c) => c.charCodeAt(0));
   const fsBundle = await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
   const pg = new PGlite({ pgliteWasmModule: await WebAssembly.compile(await wasm.arrayBuffer()), initdbWasmModule: await WebAssembly.compile(await initdb.arrayBuffer()), fsBundle } as any);
-  await pg.exec(init); await pg.exec(lock); await pg.exec(drivers);
+  await pg.exec(init); await pg.exec(lock); await pg.exec(drivers); await pg.exec(intake); await pg.exec(live);
   const db = drizzle(pg, { schema: s }) as unknown as DB;
   await seedPrint(db, true); await seedDemo(db); await seedRuns(db);
   const [owner] = await db.insert(s.users).values({ email: 'owner@example.com', name: 'Sam Owner' }).returning();

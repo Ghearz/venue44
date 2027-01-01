@@ -12,6 +12,9 @@ import { Big, dayName, hm, hmFull, partOfDay } from '../../../ui/day';
 import { howLong, loadText, pay, Route, target, useSun, type Place, type Run } from '../../../ui/driver';
 import { Btn, Chips, Loading, Notice, Page, Photo, Problem, Row, Sheet, Stage, T, useWide } from '../../../ui/kit';
 import { choose } from '../../../ui/upload';
+import { ShareBar } from '../../../ui/driveshare';
+import { useLive } from '../../../ui/live';
+import { LiveMap } from '../../../ui/livemap';
 
 const call = (p: string) => void Linking.openURL(`tel:${p.replace(/[^\d+]/g, '')}`);
 const directions = (p: Place) => { const to = encodeURIComponent(`${p.address ? `${p.address}, ` : ''}${p.city}, TX ${p.zip}`); void Linking.openURL(Platform.OS === 'ios' ? `https://maps.apple.com/?daddr=${to}` : `https://www.google.com/maps/dir/?api=1&destination=${to}`); };
@@ -50,6 +53,7 @@ function Proof({ r, done, cancel }: { r: Run; done: () => void; cancel: () => vo
   </Column>;
 }
 function Active({ r, reload }: { r: Run; reload: () => void }) {
+  const { data: live, reload: reloadLive } = useLive(r.id);
   const a = useAction(), [sun, setSun] = useSun(), [late, setLate] = useState(false), [drop, setDrop] = useState(false), [photo, setPhoto] = useState(false), w = useWindowDimensions().width, wide = useWide();
   const t = target(r), ink = sun ? c.navy : c.white, quiet = sun ? '#566079' : c.onNavy, line = sun ? 'line' : 'cream', canShift = ['taken', 'loaded'].includes(r.status) && !(r.leg === 'back' && r.status === 'loaded'), shifted = Math.round((Date.parse(r.etaAt) - Date.parse(r.arriveAt)) / 60_000);
   // A bump on the road should not move the run on, so each step waits five seconds for an undo.
@@ -65,7 +69,7 @@ function Active({ r, reload }: { r: Run; reload: () => void }) {
   const press = () => { if (t.next === 'done' && r.leg === 'out') return setPhoto(true); step.current = () => { step.current = null; setHeld(false); void a.run(() => api(`/driver/runs/${r.id}/step`, { body: { to: t.next } })).then((x) => x && reload()); }; setHeld(true); };
   const who = t.atShop ? r.shop.name : r.host.name || 'the host', callText = `Call ${who.length > 14 ? 'the shop' : who}`;
   return <Column sun={sun} foot={<View>{held && <View aria-live="polite" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 24, paddingRight: 12, minHeight: 64, backgroundColor: sun ? '#E6EAF2' : '#161D2E' }}><T v="strong" color={ink}>Hit it by accident?</T><Pressable role="button" onPress={undo} style={{ minHeight: 64, paddingHorizontal: 20, justifyContent: 'center' }}><T v="strong" color={sun ? c.navy : c.tan} style={{ fontSize: 18, textDecorationLine: 'underline' }}>Undo</T></Pressable></View>}<Pressable role="button" accessibilityLabel={t.button} disabled={a.busy || held} onPress={press} style={({ pressed }) => ({ minHeight: 112, alignItems: 'center', justifyContent: 'center', backgroundColor: sun ? c.navy : c.tan, opacity: a.busy || held || pressed ? 0.75 : 1 })}><T v="h1" level={3} style={{ fontSize: 46, lineHeight: 56 }} color={sun ? c.white : c.navy}>{held || a.busy ? 'Sending…' : t.button}</T></Pressable></View>}>
-    <View style={{ backgroundColor: sun ? '#E6EAF2' : undefined }}>{sun ? <Route r={r} sun height={wide ? 240 : 236} /> : <Stage><View><Route r={r} height={wide ? 240 : 236} /></View></Stage>}
+    <View style={{ backgroundColor: sun ? '#E6EAF2' : undefined }}>{live ? <LiveMap live={live} height={wide ? 300 : 280} /> : sun ? <Route r={r} sun height={wide ? 240 : 236} /> : <Stage><View><Route r={r} height={wide ? 240 : 236} /></View></Stage>}
       <Pressable role="button" accessibilityLabel="Back to my runs" onPress={() => back('/driver')} style={{ position: 'absolute', left: 20, top: 20, height: 48, paddingHorizontal: 16, flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: sun ? c.white : c.navy }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 4l-8 8 8 8" stroke={ink} strokeWidth={2.4} fill="none" /></Svg><T v="strong" color={ink}>Stop {t.stop} of 2</T></Pressable>
       <Pressable role="switch" aria-checked={sun} accessibilityLabel="Bright sun colors" onPress={() => setSun(!sun)} style={{ position: 'absolute', right: 20, top: 20, height: 48, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: sun ? c.white : c.navy }}><T v="strong" color={ink}>{sun ? 'Night colors' : 'Bright sun'}</T></Pressable></View>
     <View style={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: 24 }}>
@@ -73,6 +77,7 @@ function Active({ r, reload }: { r: Run; reload: () => void }) {
       <T v="h2" level={1} color={ink} style={{ fontSize: 34, lineHeight: 42 }}>{t.place.address || t.place.name || t.place.city}</T><T color={quiet} style={{ fontSize: 18, lineHeight: 27, marginTop: 4 }}>{[t.place.address && t.atShop ? r.shop.name : '', t.place.city].filter(Boolean).join(', ')}</T>
       {(r.status === 'arrived' ? [1, 0] : [0, 1]).map((x) => x ? (r.note ? <T key="note" color={ink} style={{ fontSize: r.status === 'arrived' ? 20 : 18, lineHeight: 29, marginTop: 10, ...(r.status === 'arrived' ? { fontFamily: font.bold } : {}) }}>{r.note}</T> : null) : <T key="load" color={ink} style={{ fontSize: 18, lineHeight: 27, marginTop: 14 }}>{r.status === 'arrived' && r.leg === 'out' ? `Set in place: ${loadText(r)}` : `${t.atShop && r.leg === 'back' ? 'Bring back' : t.atShop || r.leg === 'back' ? 'Load' : 'Deliver'}: ${loadText(r)}`}</T>)}
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}><Btn kind={line} onPress={() => directions(t.place)} style={{ flex: 1 }}>Directions</Btn>{t.place.phone ? <Btn kind={line} onPress={() => call(t.place.phone)} style={{ flex: 1 }}>{callText}</Btn> : null}</View>
+      {live ? <ShareBar live={live} shop={r.shop.name} reload={reloadLive} sun={sun} /> : null}
       <Row gap={24} style={{ marginTop: 10 }}>{canShift && <Btn small kind={sun ? 'quiet' : 'glow'} onPress={() => setLate(true)}>Change my arrival time</Btn>}{r.status === 'taken' && <Btn small kind={sun ? 'quiet' : 'glow'} onPress={() => setDrop(true)}>Give up this run</Btn>}</Row>
       {a.error && !late && !drop ? <View style={{ marginTop: 14 }}><Notice tone="bad">{a.error}</Notice></View> : null}
     </View>

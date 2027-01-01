@@ -6,10 +6,16 @@ import { useApi } from '../../lib/api';
 import { counted } from '../../shared/driving';
 import { prettyWhen } from '../../shared/rules';
 import { Big, dayName, hm, hmFull, partOfDay, Stops, type Stop } from '../../ui/day';
+import { LivePanel, useLive } from '../../ui/live';
 import { Btn, Loading, Page, Pair, Photo, Problem, Row, Split, Stage, T, useWide, Wrap } from '../../ui/kit';
 
 type Trip = { id: string; leg: 'out' | 'back'; status: string; arriveAt: string; etaAt: string; loadAt: string; backAt: string; loadedAt: string | null; arrivedAt: string | null; doneAt: string | null; photo: string | null; driver: { name: string; company: string; vehicle: string; phone: string } | null };
 type Arrival = { id: string; orderId: string; status: string; startAt: string; endAt: string; shop: { name: string; slug: string; city: string; phone: string }; address: string; lines: { name: string; quantity: number }[]; runs: Trip[] };
+/** The live map, once the driver is on the way to the host. */
+function Watch({ id, who }: { id: string; who: string }) {
+  const { data } = useLive(id), wide = useWide();
+  return data ? <LivePanel live={data} who={who} height={wide ? 380 : 300} /> : null;
+}
 /** The host's side of the shared clock. */
 export default function ArrivalPage() {
   const { id } = useLocalSearchParams<{ id: string }>(), wide = useWide(), w = useWindowDimensions().width;
@@ -18,6 +24,7 @@ export default function ArrivalPage() {
   if (error && !a) return <Page><Problem error={error} retry={reload} /></Page>;
   if (!a) return <Page footer={false}><Loading tall /></Page>;
   const out = a.runs.find((r) => r.leg === 'out'), back = a.runs.find((r) => r.leg === 'back');
+  const moving = [out, back].find((r) => r && ['taken', 'loaded', 'arrived'].includes(r.status));
   const delivered = Boolean(out?.doneAt) || ['out', 'returned', 'paid_out'].includes(a.status), finished = ['returned', 'paid_out'].includes(a.status);
   const time = finished ? back?.doneAt ?? a.endAt : delivered ? back?.etaAt ?? a.endAt : out?.etaAt ?? a.startAt;
   const late = out && !delivered ? Math.round((Date.parse(out.etaAt) - Date.parse(out.arriveAt)) / 60_000) : 0;
@@ -39,6 +46,7 @@ export default function ArrivalPage() {
         <T color={c.white} style={{ fontSize: 18, lineHeight: 28 }}>{say}</T></View>
       </Wrap></Stage>
       <Wrap><Split side={<View style={{ gap: 16 }}>{a.lines.map((l, i) => <Pair key={i} label={l.name} value={String(l.quantity)} />)}<Pair label="From" value={a.shop.name} /><Pair label="Yours until" value={prettyWhen(a.endAt)} /><Row style={{ marginTop: 12 }}>{call ? <Btn kind="navy" onPress={() => Linking.openURL(`tel:${call.replace(/[^\d+]/g, '')}`)}>{`Call ${callName}`}</Btn> : null}{live?.driver?.phone ? <Btn kind="line" onPress={() => Linking.openURL(`sms:${live.driver!.phone.replace(/[^\d+]/g, '')}`)}>{`Text ${callName}`}</Btn> : null}<Btn kind="line" to={`/orders/${a.orderId}`}>See the order</Btn></Row></View>}>
+        {moving ? <Watch id={moving.id} who={moving.driver?.name ?? 'Your driver'} /> : null}
         <Stops stops={stops} />
         {out?.photo && <View style={{ gap: 14 }}><Photo src={out.photo} label="Everything in place at your event" style={{ aspectRatio: wide ? 1.4 : 0.9 }} /><T color={c.soft}>Taken by {who(out)} at {hmFull(out.doneAt!)}</T></View>}
       </Split></Wrap>
