@@ -108,7 +108,7 @@ describe('quote requests', () => {
     expect(leads).toHaveLength(1);
     expect(leads[0].customer).toBe('Casey');
     const id = leads[0].id;
-    expect(JSON.stringify((await call(`/leads/${id}`, { as: o })).json)).not.toContain('cust@x.test');
+    expect(JSON.stringify((await call(`/leads/${id}`, { as: o })).json)).not.toMatch(/cust@x\.test|Long/);
     expect((await call(`/leads/${id}`, { as: await signIn('nosy@x.test') })).status).toBe(404);
     expect((await call(`/leads/${id}/decide`, { as: t, body: { decision: 'accept' } })).status).toBe(409);
     await call(`/leads/${id}/quote`, { as: o, body: { cents: 165000, note: 'Includes chairs' } });

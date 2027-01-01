@@ -16,7 +16,7 @@ export default function ForBusiness() {
     <Page>
       <View style={{ backgroundColor: c.indigo }}><Wrap style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 56 : 28, alignItems: wide ? 'flex-end' : 'stretch', paddingTop: wide ? 56 : 36 }}>
         <View style={{ flex: wide ? 1.1 : undefined, gap: 18, paddingBottom: wide ? 72 : 0 }}><T v="hero" color={c.cream}>Get asked only for jobs you can do</T><T color={c.white} style={{ fontSize: 18, lineHeight: 28 }}>Set your dates, distance, party size and starting price. Requests that don’t match never reach you, so the ones that do are worth your time.</T><Btn to={business ? '/business/dashboard' : '/business/join'}>{business ? 'Open my dashboard' : 'List your business free'}</Btn></View>
-        <Photo src="/demo/table.jpg" shape="arch" style={{ height: wide ? 430 : 300, flex: wide ? 1 : undefined }} />
+        <Photo src="/demo/letters-wide.jpg" shape="arch" style={{ height: wide ? 430 : 300, flex: wide ? 1 : undefined }} />
       </Wrap></View>
       <Wrap style={{ paddingTop: 72, gap: 72 }}>
         <View style={{ gap: 32 }}><View style={{ gap: 8 }}><T v="h1" level={2}>Three plans. Change any time.</T><T color={c.soft}>The percentage applies to rentals booked and paid on Venue 44. Jobs you win through a quote have no fee.</T></View><Tiers current={undefined} /></View>

@@ -13,8 +13,9 @@ import { WhenFields } from '../ui/when';
 type Price = { groups: { businessId: string; name: string; slug: string; city: string; how: 'pickup' | 'delivery'; offersDelivery: boolean; offersPickup: boolean; deliveryFeeCents: number; lines: { itemId: string; name: string; quantity: number; unitCents: number; photo: string; unit: string }[]; deliveryCents: number }[]; prints: { name: string; optionLabel: string; priceCents: number; designCents: number }[]; problems: string[]; itemsCents: number; deliveryCents: number; printCents: number; shippingCents: number; taxCents: number; totalCents: number };
 export default function Cart() {
   const cart = useCart(), { user, meta, refresh } = useSession(), a = useAction();
-  const [p, setP] = useState<Price | null>(null), [err, setErr] = useState(''), [address, setAddress] = useState(''), [zip, setZip] = useState(''), [phone, setPhone] = useState(''), [eventId, setEvent] = useState('');
+  const [p, setP] = useState<Price | null>(null), [err, setErr] = useState(''), [address, setAddress] = useState(''), [zip, setZip] = useState(''), [phone, setPhone] = useState(''), [eventId, setEvent] = useState<string | null>(null);
   const events = useApi<{ events: { id: string; title: string; zip: string }[] }>(user ? '/events' : null);
+  useEffect(() => { const first = events.data?.events[0]; if (first) setEvent((x) => x ?? first.id); }, [events.data]);
   const key = JSON.stringify(cart.body());
   useEffect(() => { let live = true; if (!cart.count) { setP(null); return; } api<Price>('/cart/price', { body: JSON.parse(key) }).then((x) => { if (live) { setP(x); setErr(''); } }, (e) => live && setErr(e.message)); return () => { live = false; }; }, [key, cart.count]);
   useEffect(() => { if (user?.phone) setPhone((x) => x || user.phone); }, [user]);
@@ -38,7 +39,7 @@ export default function Cart() {
         {user ? <>
           {ship && <><Field label="Street address and city" autoComplete="street-address" value={address} onChangeText={setAddress} /><Field label="ZIP" inputMode="numeric" maxLength={5} value={zip} onChangeText={setZip} /></>}
           <Field label="Phone for the day of the event" inputMode="tel" autoComplete="tel" value={phone} onChangeText={setPhone} />
-          {events.data && events.data.events.length > 0 && <Choose label="Add to one of your events" value={eventId} onChange={setEvent} options={[{ id: '', label: 'No event' }, ...events.data.events.map((e) => ({ id: e.id, label: e.title }))]} />}
+          {events.data && events.data.events.length > 0 && <Choose label="Add to one of your events" value={eventId ?? ''} onChange={setEvent} options={[{ id: '', label: 'No event' }, ...events.data.events.map((e) => ({ id: e.id, label: e.title }))]} />}
           {a.error ? <Notice tone="bad">{a.error}</Notice> : null}
           {meta.paymentsOn ? <Btn busy={a.busy} disabled={p.problems.length > 0} onPress={pay} style={{ alignSelf: 'stretch' }}>{meta.testPayments ? 'Place test order' : `Pay ${money(p.totalCents)}`}</Btn> : <Notice>Payments are not switched on yet. Your cart is saved on this device.</Notice>}
           <T v="small" color={c.soft}>{meta.testPayments ? 'This is a test. No card is charged.' : 'You pay on Stripe’s secure page. Each rental shop has 24 hours to accept, or you get that part back.'}</T>

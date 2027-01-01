@@ -36,5 +36,5 @@ export const ItemCard = ({ i }: { i: Item }) => (
 export function PickBar() {
   const cart = useCart(), n = cart.compare.length;
   if (!n) return null;
-  return <View role="status" style={{ backgroundColor: c.indigo, paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'center' }}><T color={c.white}>{n === 1 ? cart.compare[0].name : `${n} businesses picked`}{n < 4 ? '' : ', the most you can ask at once'}</T><Btn small to={`/quote?category=${cart.compare[0].category}&ids=${cart.compare.map((x) => x.id).join(',')}`}>{n === 1 ? 'Ask for a quote' : 'Ask for quotes'}</Btn><Btn small kind="cream" onPress={cart.clearCompare}>Clear</Btn></View>;
+  return <View role="status" style={{ backgroundColor: c.indigo, paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'center' }}><T color={c.white}>{n === 1 ? cart.compare[0].name : `${n} picked`}{n < 4 ? '' : ', the most you can ask at once'}</T><Btn small to={`/quote?category=${cart.compare[0].category}&ids=${cart.compare.map((x) => x.id).join(',')}`}>{n === 1 ? 'Ask for a quote' : 'Ask for quotes'}</Btn><Btn small kind="cream" onPress={cart.clearCompare}>Clear</Btn></View>;
 }

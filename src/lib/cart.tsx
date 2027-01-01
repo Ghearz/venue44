@@ -14,7 +14,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void store.get<CartState>('cart').then((v) => { if (v) set((now) => (now === empty ? { ...empty, ...v } : now)); setLoaded(true); }); }, []);
   useEffect(() => { if (loaded) void store.set('cart', s); }, [s, loaded]);
   const api = useMemo<Api>(() => ({
-    ...s, compare, count: s.rentals.reduce((a, r) => a + r.quantity, 0) + s.prints.length,
+    ...s, compare, count: s.rentals.length + s.prints.length,
     setWindow: (window) => set((x) => ({ ...x, window })),
     setQuantity: (itemId, q, add) => set((x) => { const old = x.rentals.find((r) => r.itemId === itemId)?.quantity ?? 0, n = Math.min(2000, add ? old + q : q); return { ...x, rentals: n < 1 ? x.rentals.filter((r) => r.itemId !== itemId) : old ? x.rentals.map((r) => (r.itemId === itemId ? { ...r, quantity: n } : r)) : [...x.rentals, { itemId, quantity: n }] }; }),
     setHow: (id, h) => set((x) => ({ ...x, how: { ...x.how, [id]: h } })),

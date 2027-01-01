@@ -5,7 +5,7 @@ import { c } from '../brand/theme';
 import { api, setToken, useAction } from '../lib/api';
 import { go } from '../lib/nav';
 import { useSession } from '../lib/session';
-import { Btn, Field, Notice, Page, Photo, T, useWide, Wrap } from '../ui/kit';
+import { Btn, Field, Notice, Page, Photo, Row, T, useWide, Wrap } from '../ui/kit';
 
 export default function SignIn() {
   const { next } = useLocalSearchParams<{ next?: string }>(), { refresh } = useSession(), wide = useWide(), a = useAction();
@@ -21,7 +21,7 @@ export default function SignIn() {
         {!sent ? <><T color={c.soft}>We email you a six-digit code. There’s no password to remember.</T>
           <Field label="Email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} onSubmitEditing={ask} />
           <Field label="Your name" autoComplete="name" value={name} onChangeText={setName} hint="If you’re new here" onSubmitEditing={ask} />
-          {a.error ? <Notice tone="bad">{a.error}</Notice> : null}<Btn busy={a.busy} onPress={ask}>Email me a code</Btn><T v="small" color={c.soft}>By continuing you agree to the terms and privacy policy linked at the bottom of every page.</T></>
+          {a.error ? <Notice tone="bad">{a.error}</Notice> : null}<Btn busy={a.busy} onPress={ask}>Email me a code</Btn><T v="small" color={c.soft}>By continuing you agree to our terms and privacy policy.</T><Row gap={4}><Btn small kind="quiet" to="/legal/terms">Terms</Btn><Btn small kind="quiet" to="/legal/privacy">Privacy</Btn></Row></>
           : <><T color={c.soft}>We sent a code to {email}. It works for 15 minutes.</T>{shown ? <Notice>{`Demo mode: no email was sent. Your code is ${shown}.`}</Notice> : null}
             <Field label="Six-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChangeText={setCode} onSubmitEditing={verify} />
             {a.error ? <Notice tone="bad">{a.error}</Notice> : null}<Btn busy={a.busy} disabled={code.length < 6} onPress={verify}>Sign in</Btn><Btn kind="quiet" small onPress={() => { setSent(false); setCode(''); a.setError(''); }}>Use another email or get a new code</Btn></>}

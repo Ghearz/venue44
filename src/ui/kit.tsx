@@ -82,7 +82,7 @@ export const Line = () => <View style={{ height: 1, backgroundColor: c.line }} /
 export const Pair = ({ label, value, strong }: { label: string; value: string; strong?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16 }}><T v={strong ? 'strong' : 'body'} style={{ flexShrink: 1 }}>{label}</T><T v={strong ? 'strong' : 'body'} style={{ fontVariant: ['tabular-nums'] }}>{value}</T></View>;
 
 export function Photo({ src, style, shape = 'plain', label = '', rise }: { src: string; style?: StyleProp<ViewStyle>; shape?: 'arch' | 'plain'; label?: string; rise?: boolean }) {
-  return <View {...(rise && web ? { dataSet: { rise: '1' } } as object : {})} style={[{ overflow: 'hidden', backgroundColor: c.blue }, shape === 'arch' ? arch : { borderRadius: 8 }, style]}>{src ? <Image source={mediaSource(src)} accessibilityLabel={label} alt={label} contentFit="cover" transition={200} style={{ width: '100%', height: '100%' }} /> : null}</View>;
+  return <View {...(rise && web ? { dataSet: { rise: '1' } } as object : {})} style={[{ overflow: 'hidden', backgroundColor: c.mist }, shape === 'arch' ? arch : { borderRadius: 8 }, style]}>{src ? <Image source={mediaSource(src)} accessibilityLabel={label} alt={label} contentFit="cover" transition={200} style={{ width: '100%', height: '100%' }} /> : null}</View>;
 }
 export const Stars = ({ value, count, dark }: { value: number | null; count: number; dark?: boolean }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel={value ? `${value} out of 5 from ${count} reviews` : 'No reviews yet'}>
@@ -91,9 +91,9 @@ export const Stars = ({ value, count, dark }: { value: number | null; count: num
 );
 export const Tag = ({ children, tone = 'plain' }: { children: string; tone?: 'plain' | 'tan' | 'good' | 'bad' }) => { const [bg, ink] = { plain: [c.mist, c.navy], tan: [c.cream, c.navy], good: ['#DDEFE6', c.good], bad: ['#F8E3E0', c.bad] }[tone]; return <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 4, alignSelf: 'flex-start' }}><Text style={{ fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: ink }}>{children}</Text></View>; };
 export const Notice = ({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plain' | 'bad' | 'good' }) => <View role={tone === 'bad' ? 'alert' : 'status'} style={{ padding: 16, borderRadius: 8, gap: 10, backgroundColor: tone === 'bad' ? '#F8E3E0' : tone === 'good' ? '#DDEFE6' : c.mist }}>{typeof children === 'string' ? <T color={tone === 'bad' ? c.bad : c.navy}>{children}</T> : children}</View>;
-export const Check = ({ ok, children }: { ok: boolean; children: string }) => (
+export const Check = ({ ok, children, dark }: { ok: boolean; children: string; dark?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }} accessible accessibilityLabel={`${ok ? 'Yes' : 'No'}: ${children}`}>
-    <Svg width={20} height={20} viewBox="0 0 24 24" style={{ marginTop: 3 }}><Path d={ok ? 'M4 13l5 5L20 6' : 'M6 6l12 12M18 6L6 18'} stroke={ok ? c.good : c.bad} strokeWidth={3} fill="none" strokeLinecap="round" /></Svg><T style={{ flex: 1 }}>{children}</T>
+    <Svg width={20} height={20} viewBox="0 0 24 24" style={{ marginTop: 3 }}><Path d={ok ? 'M4 13l5 5L20 6' : 'M6 6l12 12M18 6L6 18'} stroke={dark ? c.tan : ok ? c.good : c.bad} strokeWidth={3} fill="none" strokeLinecap="round" /></Svg><T color={dark ? c.white : c.navy} style={{ flex: 1 }}>{children}</T>
   </View>
 );
 export function Loading({ tall }: { tall?: boolean }) { return <View style={{ minHeight: tall ? 420 : 160, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={c.blue} accessibilityLabel="Loading" /></View>; }

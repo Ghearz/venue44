@@ -24,7 +24,7 @@ export default function Quote() {
   const [err, setErr] = useState('');
   useEffect(() => { if (!key) { setRes(null); return; } let live = true; const t = setTimeout(() => api<{ results: Result[] }>('/requests/check', { body: JSON.parse(key) }).then((r) => { if (live) { setRes(r.results); setErr(''); } }, (e) => live && setErr(e.message)), 350); return () => { live = false; clearTimeout(t); }; }, [key]);
   if (!ids.length) return <Page><Wrap><Empty title="Pick who to ask first" text="Choose up to four businesses of the same kind."><Btn to="/find">Find vendors</Btn></Empty></Wrap></Page>;
-  if (sent) return <Page><Wrap><Empty title={sent.sent === 1 ? 'Your request is on its way' : `Sent to ${sent.sent} businesses`} text="You’ll get an email as each one answers. Quotes and messages wait in your inbox."><Row><Btn to="/inbox">Open inbox</Btn><Btn kind="line" to={eventId ? `/plan/${eventId}` : '/plan'}>Back to my event</Btn></Row></Empty></Wrap></Page>;
+  if (sent) return <Page key="sent"><Wrap><Empty title={sent.sent === 1 ? 'Your request is on its way' : `Sent to ${sent.sent} businesses`} text="You’ll get an email as each one answers. Quotes and messages wait in your inbox."><Row><Btn to="/inbox">Open inbox</Btn><Btn kind="line" to={eventId ? `/plan/${eventId}` : '/plan'}>Back to my event</Btn></Row></Empty></Wrap></Page>;
   const n = res?.filter((r) => r.ok).length ?? 0;
   const send = () => a.run(() => api<{ sent: number; held: number }>('/requests', { body: { ...ask, eventId: eventId || null, details } })).then((r) => { if (r) { cart.clearCompare(); setSent(r); } });
   return (

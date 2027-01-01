@@ -285,7 +285,7 @@ export function createApp(deps: Deps) {
     const u = me(c), r = await leadFor(u, c.req.param('id'));
     const list = await db.select().from(s.messages).where(eq(s.messages.leadId, r.lead.id)).orderBy(asc(s.messages.createdAt)).limit(500);
     const [rev] = await db.select({ id: s.reviews.id }).from(s.reviews).where(eq(s.reviews.leadId, r.lead.id));
-    return c.json({ id: r.lead.id, side: r.side, status: r.lead.status, checks: r.lead.checks, quoteCents: r.lead.quoteCents, quoteNote: r.lead.quoteNote, request: { category: r.request.category, details: r.request.details, date: r.request.date, guests: r.request.guests, zip: r.request.zip, city: zipCity(r.request.zip), budgetCents: r.request.budgetCents }, business: { name: r.business.name, slug: r.business.slug }, customer: r.side === 'business' ? { name: r.customer.name || 'A customer', ...(r.lead.status === 'won' ? { email: r.customer.email, phone: r.customer.phone } : {}) } : null, reviewed: Boolean(rev), canReview: r.side === 'customer' && r.lead.status === 'won' && r.request.date < todayCentral() && !rev, messages: list.map((m) => ({ id: m.id, body: m.body, mine: m.senderId === u.id, createdAt: m.createdAt })) });
+    return c.json({ id: r.lead.id, side: r.side, status: r.lead.status, checks: r.lead.checks, quoteCents: r.lead.quoteCents, quoteNote: r.lead.quoteNote, request: { category: r.request.category, details: r.request.details, date: r.request.date, guests: r.request.guests, zip: r.request.zip, city: zipCity(r.request.zip), budgetCents: r.request.budgetCents }, business: { name: r.business.name, slug: r.business.slug }, customer: r.side === 'business' ? { name: r.lead.status === 'won' ? r.customer.name || 'A customer' : r.customer.name.split(' ')[0] || 'A customer', ...(r.lead.status === 'won' ? { email: r.customer.email, phone: r.customer.phone } : {}) } : null, reviewed: Boolean(rev), canReview: r.side === 'customer' && r.lead.status === 'won' && r.request.date < todayCentral() && !rev, messages: list.map((m) => ({ id: m.id, body: m.body, mine: m.senderId === u.id, createdAt: m.createdAt })) });
   });
   app.post('/leads/:id/messages', async (c) => {
     const u = me(c), r = await leadFor(u, c.req.param('id'));
@@ -294,7 +294,7 @@ export function createApp(deps: Deps) {
     const other = r.side === 'customer' ? r.business.ownerId : r.request.userId;
     if (other) { const [x] = await db.select().from(s.blocks).where(or(and(eq(s.blocks.userId, other), eq(s.blocks.blockedId, u.id)), and(eq(s.blocks.userId, u.id), eq(s.blocks.blockedId, other)))); if (x) fail(403, 'Messages between you are turned off'); }
     const [m] = await db.insert(s.messages).values({ leadId: r.lead.id, senderId: u.id, body: b.body }).returning();
-    if (r.side === 'customer') await tellBusiness(deps, r.business.id, 'New message on Venue 44', `${b.body}\n\n${config.url}/inbox/${r.lead.id}`); else await send(deps, r.customer.email, `${r.business.name} sent you a message`, `${b.body}\n\n${config.url}/inbox/${r.lead.id}`);
+    if (r.side === 'customer') await tellBusiness(deps, r.business.id, 'New message on Venue 44', `${b.body}\n\n${config.url}/business/leads/${r.lead.id}`); else await send(deps, r.customer.email, `${r.business.name} sent you a message`, `${b.body}\n\n${config.url}/inbox/${r.lead.id}`);
     return c.json({ id: m.id, body: m.body, mine: true, createdAt: m.createdAt }, 201);
   });
   app.post('/leads/:id/block', async (c) => { const u = me(c), r = await leadFor(u, c.req.param('id')); const other = r.side === 'customer' ? r.business.ownerId : r.request.userId; if (other) await db.insert(s.blocks).values({ userId: u.id, blockedId: other }).onConflictDoNothing(); return c.json({ ok: true }); });
@@ -316,7 +316,7 @@ export function createApp(deps: Deps) {
       if (!row) fail(409, 'This quote is no longer open');
       const lost = await db.update(s.leads).set({ status: 'lost' }).where(and(eq(s.leads.requestId, r.request.id), ne(s.leads.id, r.lead.id), inArray(s.leads.status, ['new', 'quoted']))).returning();
       if (r.request.eventId) await db.update(s.checklistItems).set({ status: 'done' }).where(and(eq(s.checklistItems.eventId, r.request.eventId), eq(s.checklistItems.target, r.request.category), ne(s.checklistItems.status, 'skipped')));
-      await tellBusiness(deps, r.business.id, 'You won the job', `${r.customer.name || 'The customer'} accepted your quote of ${money(row.quoteCents ?? 0)} for ${prettyDate(r.request.date)}. Their contact details are in the conversation.\n\n${config.url}/inbox/${r.lead.id}`);
+      await tellBusiness(deps, r.business.id, 'You won the job', `${r.customer.name || 'The customer'} accepted your quote of ${money(row.quoteCents ?? 0)} for ${prettyDate(r.request.date)}. Their contact details are in the conversation.\n\n${config.url}/business/leads/${r.lead.id}`);
       for (const l of lost) await tellBusiness(deps, l.businessId, 'The customer picked another business', `The request for ${prettyDate(r.request.date)} has been filled.`);
     } else {
       const [row] = await db.update(s.leads).set({ status: r.side === 'business' ? 'declined' : 'lost' }).where(and(eq(s.leads.id, r.lead.id), inArray(s.leads.status, ['new', 'quoted']))).returning();
