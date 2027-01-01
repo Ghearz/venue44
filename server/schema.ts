@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigserial, boolean, customType, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, real, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Leg, RunStatus, Vehicle } from '../src/shared/driving';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
@@ -87,6 +87,8 @@ export const drivers = pgTable('drivers', {
   zip: text('zip').notNull(), city: text('city').notNull(), radiusMiles: integer('radius_miles').notNull().default(20), vehicle: text('vehicle').$type<Vehicle>().notNull(), crew: integer('crew').notNull().default(1),
   licenseDocId: uuid('license_doc_id'), insuranceDocId: uuid('insurance_doc_id'), insuranceExpires: date('insurance_expires', { mode: 'string' }), docsVerified: boolean('docs_verified').notNull().default(false),
   status: text('status').$type<'live' | 'review' | 'waitlist' | 'suspended'>().notNull().default('review'), stripeAccountId: text('stripe_account_id'), payoutsReady: boolean('payouts_ready').notNull().default(false), isSample: boolean('is_sample').notNull().default(false), createdAt: created(),
+  /** When the driver agreed to share their position during their runs. Null means never asked, or said no. */
+  locationConsentAt: at('location_consent_at'),
 }, (t) => [index('drivers_status').on(t.status)]);
 /** One trip for one booking: the delivery, or the pickup afterwards. The shop pays for it out of its own payout. */
 export const runs = pgTable('runs', {
@@ -125,3 +127,13 @@ export const inquiries = pgTable('inquiries', {
   status: text('status').$type<'new' | 'contacted' | 'matched' | 'closed'>().notNull().default('new'), staffNote: text('staff_note').notNull().default(''),
   consentAt: at('consent_at').notNull(), createdAt: created(),
 }, (t) => [index('inquiries_status').on(t.status, t.createdAt)]);
+
+/** Where a driver is during one run, while they share it. Deleted when the run ends, and never kept past LIVE_KEEP_HOURS. */
+export const runPositions = pgTable('run_positions', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), runId: uuid('run_id').notNull().references(() => runs.id, { onDelete: 'cascade' }),
+  lat: doublePrecision('lat').notNull(), lng: doublePrecision('lng').notNull(), accuracy: real('accuracy').notNull(), heading: real('heading'), speed: real('speed'), at: at('at').notNull(), createdAt: created(),
+}, (t) => [index('run_positions_run').on(t.runId, t.at)]);
+/** Street addresses turned into map points, so each address is looked up once. */
+export const places = pgTable('places', {
+  query: text('query').primaryKey(), lat: doublePrecision('lat'), lng: doublePrecision('lng'), source: text('source').notNull(), createdAt: created(),
+});

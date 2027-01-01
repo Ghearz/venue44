@@ -8,6 +8,7 @@ import type { DB, Deps } from './deps';
 import { send, tellBusiness, tellCustomer } from './orders';
 import * as s from './schema';
 import { tellSignup } from './intake';
+import { forgetRun } from './live';
 import { fail } from './util';
 
 type Run = typeof s.runs.$inferSelect;
@@ -146,6 +147,7 @@ export function driverRoutes(app: Hono<Env>, deps: Deps) {
     const r = await ownRun(me(c), c.req.param('id'));
     const [row] = await db.update(s.runs).set({ status: 'open', driverId: null, takenAt: null, etaAt: r.run.arriveAt }).where(and(eq(s.runs.id, r.run.id), eq(s.runs.driverId, r.d.id), eq(s.runs.status, 'taken'))).returning();
     if (!row) fail(409, 'This run is under way. Call the shop if you can’t finish it.');
+    await forgetRun(db, r.run.id);
     await tellBusiness(deps, r.shop.id, 'Your driver had to give up a run', `The ${row.leg === 'out' ? 'delivery' : 'pickup'} on ${prettyWhen(row.arriveAt)} is open to other drivers again.\n\n${config.url}/business/bookings`);
     return c.json({ ok: true });
   });
@@ -175,6 +177,7 @@ export function driverRoutes(app: Hono<Env>, deps: Deps) {
       if (r.run.leg === 'out') await tx.update(s.bookings).set({ status: 'out' }).where(and(eq(s.bookings.id, r.booking.id), eq(s.bookings.status, 'accepted')));
       else await tx.update(s.bookings).set({ status: 'returned', returnedAt: now() }).where(and(eq(s.bookings.id, r.booking.id), inArray(s.bookings.status, ['accepted', 'out'])));
     });
+    if (b.to === 'done') await forgetRun(db, r.run.id);
     const link = `${config.url}/arrival/${r.booking.id}`, who = firstName(r.d);
     if (r.run.leg === 'out' && b.to === 'loaded') await tellCustomer(deps, r.booking.orderId, `On the way, arriving ${clockOf(r.run.etaAt)}`, `${who} has your rentals from ${r.shop.name} loaded.\n\n${link}`);
     if (r.run.leg === 'out' && b.to === 'done') { await tellCustomer(deps, r.booking.orderId, 'Set. Here’s the photo.', `Everything from ${r.shop.name} is in place. See the photo: ${link}`); await tellBusiness(deps, r.shop.id, `Delivered and set at ${clockOf(now())}`, `See the photo: ${config.url}/business/bookings`); }
@@ -208,6 +211,7 @@ export function driverRoutes(app: Hono<Env>, deps: Deps) {
     const shop = await shopOf(me(c));
     const [r] = await db.update(s.runs).set({ status: 'cancelled' }).where(and(eq(s.runs.id, uuid(c.req.param('id'))), inArray(s.runs.status, ['open', 'taken']), sql`${s.runs.bookingId} in (select id from bookings where business_id = ${shop.id})`)).returning();
     if (!r) return fail(409, 'This run is under way, so it can’t be taken back. Call your driver.');
+    await forgetRun(db, r.id);
     await tellDriver(r.driverId, 'A run was called off', `${shop.name} no longer needs a driver on ${prettyWhen(r.arriveAt)}.\n\n${config.url}/driver`);
     return c.json({ ok: true });
   });
@@ -235,7 +239,7 @@ export function driverRoutes(app: Hono<Env>, deps: Deps) {
     if (action === 'approve' && (!d.licenseDocId || !d.insuranceDocId || !d.insuranceExpires)) fail(409, 'Wait for the license, the vehicle insurance and its end date');
     const [row] = await db.update(s.drivers).set(action === 'approve' ? { docsVerified: true } : { status: action === 'suspend' ? 'suspended' : 'review' }).where(eq(s.drivers.id, id)).returning();
     if (action !== 'suspend') { const r = await qualify(row); if (action === 'approve' && r.status === 'live') await tellDriver(id, 'You can take runs now', `Your papers check out. See what’s open near you.\n\n${config.url}/driver`); }
-    else { const freed = await db.update(s.runs).set({ status: 'open', driverId: null, takenAt: null, etaAt: sql`${s.runs.arriveAt}` }).where(and(eq(s.runs.driverId, id), eq(s.runs.status, 'taken'))).returning(); for (const r of freed) { const [f] = await full(eq(s.runs.id, r.id)); await tellBusiness(deps, f.shop.id, 'Your run is open again', `The driver for ${prettyWhen(r.arriveAt)} is no longer available, so other drivers can take it now.`); } }
+    else { const freed = await db.update(s.runs).set({ status: 'open', driverId: null, takenAt: null, etaAt: sql`${s.runs.arriveAt}` }).where(and(eq(s.runs.driverId, id), eq(s.runs.status, 'taken'))).returning(); for (const r of freed) { await forgetRun(db, r.id); const [f] = await full(eq(s.runs.id, r.id)); await tellBusiness(deps, f.shop.id, 'Your run is open again', `The driver for ${prettyWhen(r.arriveAt)} is no longer available, so other drivers can take it now.`); } }
     return c.json({ ok: true });
   });
 }

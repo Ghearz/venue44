@@ -8,6 +8,7 @@ import { centralToUtc, checkFit, checkSignup, fits, miles, money, prettyDate, si
 import { admin, authRoutes, me, publicUser, withUser, type Env, type User } from './auth';
 import type { Deps } from './deps';
 import { canSeeRunPhoto, driverRoutes, runOut, runsFor } from './drivers';
+import { liveRoutes } from './live';
 import { intakeRoutes, tellSignup } from './intake';
 import { cartSchema, isBookable, markPaid, placeOrder, price, refundBooking, runJobs, send, taken, tellBusiness, tellCustomer } from './orders';
 import * as s from './schema';
@@ -507,6 +508,7 @@ export function createApp(deps: Deps) {
   });
 
   driverRoutes(app, deps);
+  liveRoutes(app, deps);
   intakeRoutes(app, deps);
 
   /* ---------- Venue 44 staff ---------- */

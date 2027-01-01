@@ -1,3 +1,4 @@
+import { forgetOldPositions } from './live';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DESIGN_FEE, PRINT_SHIPPING, RIDE_CATEGORIES } from '../src/shared/catalog';
@@ -169,7 +170,8 @@ export async function refundBooking(deps: Deps, bookingId: string, to: 'declined
 /** Runs on a timer: frees abandoned carts, refunds ignored bookings, and pays businesses a day after the return. */
 export async function runJobs(deps: Deps) {
   const { db, payments, config } = deps;
-  const out = { expired: 0, refunded: 0, returned: 0, paid: 0, review: 0, drivers: 0 };
+  const out = { expired: 0, refunded: 0, returned: 0, paid: 0, review: 0, drivers: 0, forgotten: 0 };
+  out.forgotten = await forgetOldPositions(db);
   const old = await db.update(s.orders).set({ status: 'expired' }).where(and(eq(s.orders.status, 'pending'), lt(s.orders.expiresAt, sql`now()`))).returning({ id: s.orders.id });
   out.expired = old.length;
   const late = await db.select().from(s.bookings).where(and(eq(s.bookings.status, 'requested'), lt(s.bookings.confirmBy, sql`now()`)));

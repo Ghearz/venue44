@@ -16,6 +16,7 @@ import type { DB, Deps } from './deps';
 import { graphMail } from './graphmail';
 import { forgetOldInquiries } from './intake';
 import { runJobs } from './orders';
+import { censusGeocode } from './live';
 import { pages } from './pages';
 import { lookupPermit } from './permit';
 import * as schema from './schema';
@@ -84,6 +85,8 @@ async function main() {
     },
     payments: key ? stripePayments(key, secret, url) : null,
     lookupPermit: lookupPermit(env('COMPTROLLER_API_KEY')),
+    // Off unless GEOCODER=census. Sends street addresses (nothing else) to the US Census Bureau.
+    geocode: env('GEOCODER') === 'census' ? censusGeocode : undefined,
     config: {
       url, testPayments: demo && !key, showCodes: demo && !smtp && !graph, secureCookies: url.startsWith('https'),
       adminEmails: env('ADMIN_EMAILS').toLowerCase().split(/[,\s]+/).filter(Boolean),

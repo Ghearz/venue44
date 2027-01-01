@@ -28,6 +28,8 @@ export type Deps = {
   mail: (to: string, subject: string, text: string) => Promise<void>;
   payments: Payments | null;
   lookupPermit: (id: string) => Promise<PermitLookup>;
+  /** Turns a street address into a map point. Without it, maps place each stop at the middle of its ZIP. */
+  geocode?: (query: string) => Promise<{ lat: number; lng: number } | null>;
   config: {
     url: string;
     /** Orders are marked paid without a card. Never on for real customers. */

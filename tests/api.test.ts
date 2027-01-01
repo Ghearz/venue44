@@ -384,3 +384,97 @@ describe('email allowance', () => {
     } finally { deps.mail = real; }
   });
 });
+
+describe('live driver map', () => {
+  const papers = { kind: 'solo', company: '', phone: '4695550177', zip: '75034', radiusMiles: 30, vehicle: 'van', crew: 1 };
+  const here = { lat: 33.15, lng: -96.82, accuracy: 12 };
+  const positions = async (runId: string) => (await db.select().from(s.runPositions).where(eq(s.runPositions.runId, runId))).length;
+  it('shares only with consent, only during the run, and only with the right people', async () => {
+    const host = await signIn('lia@x.test', 'Lia Park'), shop = await signIn('oak@x.test', 'Sam Oak'), drv = await signIn('rae@x.test', 'Rae Long'), stranger = await signIn('who@x.test');
+    await own('elm-lane-rentals', shop);
+    const elm = await biz('elm-lane-rentals'), chair = (await call('/businesses/elm-lane-rentals')).json.items.find((i: any) => i.name.startsWith('White'));
+    await call('/orders', { as: host, body: { cart: cart(chair.id, 20, { [elm.id]: 'delivery' }), ...extra, address: '500 Live Oak Drive' } });
+    const k = (await call('/business/bookings', { as: shop })).json.bookings.find((b: any) => b.status === 'requested' && b.customer === 'Lia');
+    await call(`/business/bookings/${k.id}`, { as: shop, body: { action: 'accept' } });
+    expect((await call(`/business/bookings/${k.id}/runs`, { as: shop, body: { legs: ['out', 'back'], payCents: 4100, vehicle: 'van', crew: 1, note: '' } })).status).toBe(201);
+    expect((await call('/driver', { as: drv, body: { ...papers, name: 'Rae Long' } })).json.status).toBe('live');
+    const out = (await call('/driver/runs', { as: drv })).json.open.find((r: any) => r.payCents === 4100 && r.leg === 'out');
+    expect((await call(`/driver/runs/${out.id}/take`, { method: 'POST', as: drv })).status).toBe(200);
+
+    // A month away: far too early to share, and no yes yet.
+    expect((await call(`/driver/runs/${out.id}/position`, { as: drv, body: here })).status).toBe(403);
+    expect((await call('/driver/location/consent', { as: drv, body: { yes: true } })).json.consent).toBe(true);
+    expect((await call(`/driver/runs/${out.id}/position`, { as: drv, body: here })).status).toBe(409);
+    const soon = new Date(Date.now() + 100 * 60_000).toISOString();
+    await db.update(s.runs).set({ etaAt: soon, arriveAt: soon }).where(eq(s.runs.id, out.id));
+    expect((await call(`/driver/runs/${out.id}/position`, { as: drv, body: { ...here, accuracy: 4000 } })).status).toBe(202);
+    expect((await call(`/driver/runs/${out.id}/position`, { as: drv, body: here })).status).toBe(201);
+    expect((await call(`/driver/runs/${out.id}/position`, { as: drv, body: here })).status).toBe(202);
+    expect(await positions(out.id)).toBe(1);
+
+    // Driving to the shop: the shop sees them, the host does not, a stranger gets nothing.
+    const byShop = (await call(`/live/${out.id}`, { as: shop })).json;
+    expect(byShop).toMatchObject({ viewer: 'shop', visible: true, sharing: true, consent: false });
+    expect(byShop.driver).toMatchObject({ lat: 33.15, lng: -96.82 }); expect(byShop.driver.trail).toHaveLength(1);
+    expect(byShop.stops.map((p: any) => p.kind)).toEqual(['shop', 'host']);
+    const early = (await call(`/live/${out.id}`, { as: host })).json;
+    expect(early).toMatchObject({ viewer: 'host', visible: false, driver: null });
+    expect(early.why).toContain('loaded');
+    expect((await call(`/live/${out.id}`, { as: stranger })).status).toBe(404);
+    expect((await call(`/live/${out.id}`, { as: drv })).json).toMatchObject({ viewer: 'driver', consent: true, canShare: true });
+
+    // Loaded and on the way: now the host sees the dot, without the trail behind it.
+    await call(`/driver/runs/${out.id}/step`, { as: drv, body: { to: 'loaded' } });
+    const onWay = (await call(`/live/${out.id}`, { as: host })).json;
+    expect(onWay).toMatchObject({ visible: true, sharing: true });
+    expect(onWay.driver.trail).toEqual([]); expect(onWay.milesLeft).toBeGreaterThanOrEqual(0);
+    expect(onWay.stops[0]).toMatchObject({ kind: 'shop', exact: false });
+
+    // Pausing forgets what was shared.
+    await call(`/driver/runs/${out.id}/position`, { as: drv, method: 'DELETE' });
+    expect(await positions(out.id)).toBe(0);
+    expect((await call(`/live/${out.id}`, { as: host })).json).toMatchObject({ visible: true, sharing: false, driver: null });
+
+    // Finishing forgets it too.
+    expect((await call(`/driver/runs/${out.id}/position`, { as: drv, body: here })).status).toBe(201);
+    await call(`/driver/runs/${out.id}/step`, { as: drv, body: { to: 'arrived' } });
+    const f = new FormData(); f.set('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 1])], 'a.jpg', { type: 'image/jpeg' })); f.set('private', '1');
+    const pic = (await call('/files', { as: drv, raw: f })).json;
+    expect((await call(`/driver/runs/${out.id}/step`, { as: drv, body: { to: 'done', photoId: pic.id } })).status).toBe(200);
+    expect(await positions(out.id)).toBe(0);
+    expect((await call(`/live/${out.id}`, { as: shop })).json).toMatchObject({ visible: false, driver: null });
+    expect((await call(`/driver/runs/${out.id}/position`, { as: drv, body: here })).status).toBe(409);
+
+    // The pickup: the host sees the driver on the way to them. Saying no later stops it at once.
+    const back = (await call('/driver/runs', { as: drv })).json.open.find((r: any) => r.payCents === 4100 && r.leg === 'back');
+    await call(`/driver/runs/${back.id}/take`, { method: 'POST', as: drv });
+    const sooner = new Date(Date.now() + 60 * 60_000).toISOString();
+    await db.update(s.runs).set({ etaAt: sooner, arriveAt: sooner }).where(eq(s.runs.id, back.id));
+    expect((await call(`/driver/runs/${back.id}/position`, { as: drv, body: here })).status).toBe(201);
+    expect((await call(`/live/${back.id}`, { as: host })).json).toMatchObject({ visible: true, sharing: true });
+    await call('/driver/location/consent', { as: drv, body: { yes: false } });
+    expect(await positions(back.id)).toBe(0);
+    expect((await call(`/driver/runs/${back.id}/position`, { as: drv, body: here })).status).toBe(403);
+
+    // Nothing is kept past the limit, even on a run that is still open.
+    await db.insert(s.runPositions).values({ runId: back.id, ...here, at: new Date(Date.now() - 13 * 3_600_000).toISOString() });
+    expect((await runJobs(deps)).forgotten).toBeGreaterThanOrEqual(1);
+    expect(await positions(back.id)).toBe(0);
+  });
+  it('places stops at street level when a lookup is on, and never shows a host the shop’s street', async () => {
+    const shop = await signIn('oak@x.test'), host = await signIn('lia@x.test');
+    const [r] = await db.select({ id: s.runs.id }).from(s.runs).innerJoin(s.bookings, eq(s.bookings.id, s.runs.bookingId)).innerJoin(s.orders, eq(s.orders.id, s.bookings.orderId)).where(eq(s.orders.address, '500 Live Oak Drive'));
+    await db.update(s.businesses).set({ address: '9 Elm Lane' }).where(eq(s.businesses.slug, 'elm-lane-rentals'));
+    const asked: string[] = [];
+    deps.geocode = async (q) => { asked.push(q); return { lat: 33.13, lng: -96.81 }; };
+    try {
+      const a = (await call(`/live/${r.id}`, { as: shop })).json;
+      expect(a.stops.every((p: any) => p.exact)).toBe(true);
+      const b = (await call(`/live/${r.id}`, { as: host })).json;
+      expect(b.stops.find((p: any) => p.kind === 'shop').exact).toBe(false);
+      expect(b.stops.find((p: any) => p.kind === 'host')).toMatchObject({ exact: true, label: 'Your event' });
+      const n = asked.length; await call(`/live/${r.id}`, { as: shop }); expect(asked.length).toBe(n);
+      expect(asked.some((q) => q.includes('500 live oak drive'))).toBe(true);
+    } finally { deps.geocode = undefined; }
+  });
+});
