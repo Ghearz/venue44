@@ -58,6 +58,7 @@
     "start": "node dist/server/index.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "preview": "node scripts/preview.mjs",
     "db:generate": "drizzle-kit generate"
   }
 }
