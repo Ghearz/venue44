@@ -11,7 +11,7 @@ export interface Payments {
   subscribe(o: { businessId: string; tier: TierId; email: string; customerId: string | null }): Promise<string>;
   changeTier(o: { subscriptionId: string; tier: TierId }): Promise<void>;
   billingPortal(customerId: string): Promise<string>;
-  onboard(o: { accountId: string | null; businessId: string; name: string; email: string }): Promise<{ accountId: string; url: string }>;
+  onboard(o: { accountId: string | null; /** Our own id for the account holder, and the page to come back to. */ owner: { businessId: string } | { driverId: string }; back: string; name: string; email: string }): Promise<{ accountId: string; url: string }>;
   accountReady(accountId: string): Promise<boolean>;
   refund(o: { paymentIntentId: string; cents: number; key: string }): Promise<string>;
   transfer(o: { cents: number; accountId: string; chargeId: string; group: string; key: string }): Promise<string>;

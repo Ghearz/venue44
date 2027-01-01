@@ -1,4 +1,6 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import { suggestPay, type Leg, type Vehicle } from '../src/shared/driving';
+import { addDays, centralToUtc, miles, split, tax, todayCentral } from '../src/shared/rules';
 import type { DB } from './deps';
 import * as s from './schema';
 
@@ -70,6 +72,30 @@ export async function seedDemo(db: DB) {
     if (stock.length) await db.insert(s.items).values(stock.map(([name, category, priceCents, unit, quantity, photo, description]) => ({ businessId: row.id, name, category, priceCents, unit, quantity, description, photo: `/demo/${photo}.jpg` })));
     if (said.length) await db.insert(s.reviews).values(said.map(([author, rating, body]) => ({ businessId: row.id, author, rating, body })));
   }
+}
+/** Keeps a few sample runs open for drivers to try, always on the coming weekend. */
+const RUNS: [slug: string, item: string, quantity: number, zip: string, day: number, from: string, to: string, leg: Leg, vehicle: Vehicle, crew: number, note: string][] = [
+  ['elm-lane-rentals', 'White folding chair', 60, '75034', 0, '08:42', '23:00', 'out', 'van', 1, 'Back gate, off the service road. Set in rows of ten.'],
+  ['bright-letter-co', 'MR & MRS letters', 1, '75070', 0, '14:30', '22:30', 'out', 'car', 1, 'Front lawn, by the oak. Two outlets on the porch.'],
+  ['hopscotch-inflatables', 'White bounce house, 13 ft', 1, '75078', 1, '10:15', '16:00', 'out', 'truck', 2, 'Side gate is 5 feet wide. Stake it on the flat part.'],
+  ['elm-lane-rentals', 'Six-foot table', 12, '75093', 1, '11:00', '18:30', 'back', 'van', 1, 'Tables will be folded by the garage.'],
+];
+export async function seedRuns(db: DB) {
+  const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(s.runs).innerJoin(s.bookings, eq(s.bookings.id, s.runs.bookingId)).innerJoin(s.businesses, eq(s.businesses.id, s.bookings.businessId)).where(and(eq(s.runs.status, 'open'), eq(s.businesses.isSample, true), gt(s.runs.arriveAt, sql`now()`)));
+  if (n.n > 1) return;
+  const today = todayCentral(), dow = new Date(today + 'T12:00:00Z').getUTCDay(), saturday = addDays(today, ((6 - dow + 7) % 7) + (dow >= 5 ? 7 : 0));
+  await db.transaction(async (tx) => {
+    for (const [slug, name, quantity, zip, day, from, to, leg, vehicle, crew, note] of RUNS) {
+      const [x] = await tx.select({ b: s.businesses, i: s.items }).from(s.items).innerJoin(s.businesses, eq(s.businesses.id, s.items.businessId)).where(and(eq(s.businesses.slug, slug), eq(s.items.name, name)));
+      if (!x) continue;
+      const date = addDays(saturday, day), startAt = centralToUtc(date, from).toISOString(), endAt = centralToUtc(date, to).toISOString(), itemsCents = quantity * x.i.priceCents, deliveryCents = x.b.deliveryFeeCents, taxCents = tax(itemsCents + deliveryCents), m = miles(x.b.zip, zip) ?? 0;
+      const [o] = await tx.insert(s.orders).values({ status: 'paid', itemsCents, printCents: 0, deliveryCents, taxCents, totalCents: itemsCents + deliveryCents + taxCents, address: '100 Sample Street', zip, phone: '', isTest: true, expiresAt: startAt, paidAt: new Date().toISOString() }).returning();
+      const [b] = await tx.insert(s.bookings).values({ orderId: o.id, businessId: x.b.id, how: 'delivery', startAt, endAt, status: leg === 'out' ? 'accepted' : 'out', itemsCents, deliveryCents, taxCents, ...split({ tier: x.b.tier, itemsCents, deliveryCents, taxCents, shareOfFixed: 30 }) }).returning();
+      await tx.insert(s.bookingLines).values({ bookingId: b.id, itemId: x.i.id, name, quantity, unitCents: x.i.priceCents });
+      const t = leg === 'out' ? startAt : endAt;
+      await tx.insert(s.runs).values({ bookingId: b.id, leg, payCents: suggestPay(m, vehicle, crew), vehicle, crew, note, miles: m, arriveAt: t, etaAt: t });
+    }
+  });
 }
 /** Takes the samples out before launch. Orders placed against them go too. */
 export async function removeDemo(db: DB) {

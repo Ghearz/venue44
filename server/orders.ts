@@ -4,6 +4,7 @@ import { DESIGN_FEE, PRINT_SHIPPING, RIDE_CATEGORIES } from '../src/shared/catal
 import { centralToUtc, money, prettyWhen, split, tax, todayCentral } from '../src/shared/rules';
 import type { User } from './auth';
 import type { DB, Deps } from './deps';
+import { payDrivers } from './drivers';
 import * as s from './schema';
 import { fail, hoursFromNow } from './util';
 
@@ -168,7 +169,7 @@ export async function refundBooking(deps: Deps, bookingId: string, to: 'declined
 /** Runs on a timer: frees abandoned carts, refunds ignored bookings, and pays businesses a day after the return. */
 export async function runJobs(deps: Deps) {
   const { db, payments, config } = deps;
-  const out = { expired: 0, refunded: 0, returned: 0, paid: 0, review: 0 };
+  const out = { expired: 0, refunded: 0, returned: 0, paid: 0, review: 0, drivers: 0 };
   const old = await db.update(s.orders).set({ status: 'expired' }).where(and(eq(s.orders.status, 'pending'), lt(s.orders.expiresAt, sql`now()`))).returning({ id: s.orders.id });
   out.expired = old.length;
   const late = await db.select().from(s.bookings).where(and(eq(s.bookings.status, 'requested'), lt(s.bookings.confirmBy, sql`now()`)));
@@ -182,17 +183,21 @@ export async function runJobs(deps: Deps) {
   const due = await db.select({ b: s.bookings, account: s.businesses.stripeAccountId, charge: s.orders.stripeChargeId, orderId: s.orders.id, test: s.orders.isTest }).from(s.bookings).innerJoin(s.businesses, eq(s.businesses.id, s.bookings.businessId)).innerJoin(s.orders, eq(s.orders.id, s.bookings.orderId)).where(and(eq(s.bookings.status, 'returned'), sql`${s.bookings.returnedAt} < now() - interval '1 day'`));
   for (const d of due) {
     if (!d.test && (!payments || !d.account || !d.charge)) continue;
+    // A trip nobody finished is not paid for, so close it before working out what the shop gets.
+    await db.update(s.runs).set({ status: 'missed' }).where(and(eq(s.runs.bookingId, d.b.id), inArray(s.runs.status, ['open', 'taken', 'loaded', 'arrived'])));
     const [claimed] = await db.update(s.bookings).set({ status: 'paid_out' }).where(and(eq(s.bookings.id, d.b.id), eq(s.bookings.status, 'returned'))).returning();
     if (!claimed) continue;
+    const cents = Math.max(0, claimed.payoutCents - claimed.driverCents);
     try {
-      if (!d.test && claimed.payoutCents > 0) {
-        const transferId = await payments!.transfer({ cents: claimed.payoutCents, accountId: d.account!, chargeId: d.charge!, group: d.orderId, key: `payout-${claimed.id}` });
+      if (!d.test && cents > 0) {
+        const transferId = await payments!.transfer({ cents, accountId: d.account!, chargeId: d.charge!, group: d.orderId, key: `payout-${claimed.id}` });
         await db.update(s.bookings).set({ transferId }).where(eq(s.bookings.id, claimed.id));
       }
       out.paid++;
-      await tellBusiness(deps, claimed.businessId, `${money(claimed.payoutCents)} is on its way`, `Your payout for the booking on ${prettyWhen(claimed.startAt)} has been sent.\n\n${config.url}/business/bookings`);
+      await tellBusiness(deps, claimed.businessId, `${money(cents)} is on its way`, `Your payout for the booking on ${prettyWhen(claimed.startAt)} has been sent.\n\n${config.url}/business/bookings`);
     } catch (e) { await db.update(s.bookings).set({ status: 'returned' }).where(eq(s.bookings.id, claimed.id)); console.error('payout failed', claimed.id, e); }
   }
+  out.drivers = await payDrivers(deps);
   const lapsed = await db.update(s.businesses).set({ insuranceVerified: false, status: sql`case when ${s.businesses.category} = 'food' then 'review' else ${s.businesses.status} end` }).where(and(eq(s.businesses.insuranceVerified, true), lt(s.businesses.insuranceExpires, todayCentral()))).returning({ id: s.businesses.id });
   out.review = lapsed.length;
   for (const b of lapsed) await tellBusiness(deps, b.id, 'Your insurance certificate has expired', `Upload a current one to keep “Insurance on file” on your profile.\n\n${config.url}/business/profile`);

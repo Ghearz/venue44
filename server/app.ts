@@ -7,6 +7,7 @@ import { categoryIds, eventType, eventTypeIds, ITEM_CATEGORIES, RIDE_CATEGORIES,
 import { centralToUtc, checkFit, checkSignup, fits, miles, money, prettyDate, signupStatus, todayCentral, zipCity, type FitCheck } from '../src/shared/rules';
 import { admin, authRoutes, me, publicUser, withUser, type Env, type User } from './auth';
 import type { Deps } from './deps';
+import { canSeeRunPhoto, driverRoutes, runOut, runsFor } from './drivers';
 import { cartSchema, isBookable, markPaid, placeOrder, price, refundBooking, runJobs, send, taken, tellBusiness, tellCustomer } from './orders';
 import * as s from './schema';
 import { fail, hoursFromNow, limiter, same, slugify, sniff } from './util';
@@ -76,10 +77,11 @@ export function createApp(deps: Deps) {
   app.get('/me', async (c) => {
     const u = c.get('user');
     const meta = { testPayments: config.testPayments, paymentsOn: Boolean(deps.payments) || config.testPayments, insuranceUrl: config.insuranceUrl };
-    if (!u) return c.json({ user: null, business: null, favorites: [], meta });
+    if (!u) return c.json({ user: null, business: null, driver: null, favorites: [], meta });
     const [b] = await db.select({ id: s.businesses.id, name: s.businesses.name, slug: s.businesses.slug, status: s.businesses.status }).from(s.businesses).where(eq(s.businesses.ownerId, u.id));
+    const [d] = await db.select({ id: s.drivers.id, status: s.drivers.status }).from(s.drivers).where(eq(s.drivers.userId, u.id));
     const favs = await db.select({ id: s.favorites.businessId }).from(s.favorites).where(eq(s.favorites.userId, u.id));
-    return c.json({ user: publicUser(u), business: b ?? null, favorites: favs.map((f) => f.id), meta });
+    return c.json({ user: publicUser(u), business: b ?? null, driver: d ?? null, favorites: favs.map((f) => f.id), meta });
   });
   app.patch('/me', async (c) => {
     const u = me(c);
@@ -92,12 +94,15 @@ export function createApp(deps: Deps) {
     const open = await db.select({ id: s.bookings.id }).from(s.bookings).innerJoin(s.orders, eq(s.orders.id, s.bookings.orderId)).leftJoin(s.businesses, eq(s.businesses.id, s.bookings.businessId))
       .where(and(inArray(s.bookings.status, ['requested', 'accepted', 'out', 'returned']), or(eq(s.orders.userId, u.id), eq(s.businesses.ownerId, u.id))));
     if (open.length) fail(409, 'You still have open bookings. Finish or cancel them, then delete your account.');
+    const [trip] = await db.select({ id: s.runs.id }).from(s.runs).innerJoin(s.drivers, eq(s.drivers.id, s.runs.driverId)).where(and(eq(s.drivers.userId, u.id), or(inArray(s.runs.status, ['taken', 'loaded', 'arrived']), and(eq(s.runs.status, 'done'), isNull(s.runs.paidAt)))));
+    if (trip) fail(409, 'You still have a run to finish or get paid for. Come back once it’s settled.');
     const [b] = await db.select().from(s.businesses).where(eq(s.businesses.ownerId, u.id));
     if (b?.stripeSubscriptionId) fail(409, 'Cancel your paid membership first, then delete your account.');
     await db.transaction(async (tx) => {
       if (b) { await tx.update(s.items).set({ active: false }).where(eq(s.items.businessId, b.id)); await tx.update(s.businesses).set({ status: 'suspended', ownerId: null, name: 'Closed business', slug: `closed-${b.id}`, phone: '', website: '', address: '', about: '', tagline: '', permitNo: '', photos: [], insuranceDocId: null }).where(eq(s.businesses.id, b.id)); }
       await tx.update(s.orders).set({ address: '', phone: '' }).where(eq(s.orders.userId, u.id));
       await tx.update(s.reviews).set({ author: 'Former member' }).where(eq(s.reviews.userId, u.id));
+      await tx.update(s.drivers).set({ status: 'suspended', name: 'Former driver', company: '', phone: '', licenseDocId: null, insuranceDocId: null }).where(eq(s.drivers.userId, u.id));
       await tx.delete(s.uploads).where(eq(s.uploads.ownerId, u.id));
       await tx.delete(s.loginCodes).where(eq(s.loginCodes.email, u.email));
       await tx.delete(s.users).where(eq(s.users.id, u.id));
@@ -135,14 +140,14 @@ export function createApp(deps: Deps) {
     if (f.isPrivate) {
       const u = me(c);
       const [proof] = f.ownerId === u.id || u.admin ? [{ id: f.id }] : await db.select({ id: s.printJobs.id }).from(s.printJobs).innerJoin(s.orders, eq(s.orders.id, s.printJobs.orderId)).where(and(eq(s.printJobs.proofId, f.id), eq(s.orders.userId, u.id)));
-      if (!proof) fail(404, 'We could not find that file');
+      if (!proof && !(await canSeeRunPhoto(db, f.id, u.id))) fail(404, 'We could not find that file');
     }
     return new Response(f.bytes as unknown as BodyInit, { headers: { 'content-type': f.mime, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': f.isPrivate ? 'private, no-store' : 'public, max-age=31536000, immutable' } });
   });
 
   /* ---------- Finding businesses and items ---------- */
   app.get('/businesses', async (c) => {
-    const q = z.object({ category: z.enum(categoryIds).optional(), q: text(80).optional(), zip: z.string().optional(), within: z.coerce.number().min(1).max(100).default(50), guests: z.coerce.number().int().positive().optional(), ids: z.string().optional(), page: z.coerce.number().int().min(0).default(0) }).parse(c.req.query());
+    const q = z.object({ category: z.enum(categoryIds).optional(), q: text(80).optional(), zip: z.string().optional(), within: z.coerce.number().min(1).max(100).default(50), guests: z.coerce.number().int().positive().optional(), date: z.iso.date().optional(), ids: z.string().optional(), page: z.coerce.number().int().min(0).default(0) }).parse(c.req.query());
     const near = q.zip && zipCity(q.zip) ? Object.keys(zips).filter((z) => (miles(q.zip!, z) ?? 999) <= q.within) : null;
     const ids = q.ids?.split(',').filter((v) => z.uuid().safeParse(v).success).slice(0, 50);
     const like = q.q ? `%${q.q.replace(/[%_\\]/g, '\\$&')}%` : null;
@@ -152,6 +157,7 @@ export function createApp(deps: Deps) {
       near ? inArray(s.businesses.zip, near) : undefined,
       ids?.length ? inArray(s.businesses.id, ids) : undefined,
       q.guests ? and(or(isNull(s.businesses.maxGuests), gte(s.businesses.maxGuests, q.guests)), or(isNull(s.businesses.minGuests), lte(s.businesses.minGuests, q.guests))) : undefined,
+      q.date ? sql`not ${s.businesses.blockedDates} ? ${q.date}` : undefined,
       like ? or(ilike(s.businesses.name, like), ilike(s.businesses.tagline, like), ilike(s.businesses.about, like), sql`exists (select 1 from items i where i.business_id = businesses.id and i.active and i.name ilike ${like})`) : undefined,
     )).orderBy(desc(tierRank), sql`${rating} desc nulls last`, asc(s.businesses.name)).limit(25).offset(q.page * 24);
     return c.json({ businesses: rows.slice(0, 24).map((r) => card(r.b, r.rating, r.reviews, q.zip)), more: rows.length > 24 });
@@ -356,8 +362,9 @@ export function createApp(deps: Deps) {
     const booked = await db.select({ b: s.bookings, name: s.businesses.name, slug: s.businesses.slug, city: s.businesses.city, address: s.businesses.address, phone: s.businesses.phone }).from(s.bookings).innerJoin(s.businesses, eq(s.businesses.id, s.bookings.businessId)).where(eq(s.bookings.orderId, orderId));
     const lines = booked.length ? await db.select().from(s.bookingLines).where(inArray(s.bookingLines.bookingId, booked.map((x) => x.b.id))) : [];
     const jobs = await db.select().from(s.printJobs).where(eq(s.printJobs.orderId, orderId));
+    const trips = await runsFor(db, booked.map((x) => x.b.id));
     const done = booked.length ? await db.select({ id: s.reviews.bookingId }).from(s.reviews).where(inArray(s.reviews.bookingId, booked.map((x) => x.b.id))) : [];
-    return { bookings: booked.map(({ b, ...x }) => { const open = ['accepted', 'out'].includes(b.status); return { id: b.id, business: x.name, slug: x.slug, city: x.city, how: b.how, startAt: b.startAt, endAt: b.endAt, status: b.status, itemsCents: b.itemsCents, deliveryCents: b.deliveryCents, taxCents: b.taxCents, confirmBy: b.confirmBy, pickupAddress: open ? x.address : '', phone: open ? x.phone : '', canReview: ['returned', 'paid_out'].includes(b.status) && !done.some((d) => d.id === b.id), lines: lines.filter((l) => l.bookingId === b.id).map((l) => ({ name: l.name, quantity: l.quantity, unitCents: l.unitCents })) }; }), prints: jobs.map((j) => ({ id: j.id, name: j.name, optionLabel: j.optionLabel, priceCents: j.priceCents, designCents: j.designCents, design: j.design, status: j.status, proof: j.proofId ? `/api/files/${j.proofId}` : null, tracking: j.tracking })) };
+    return { bookings: booked.map(({ b, ...x }) => { const open = ['accepted', 'out'].includes(b.status); return { id: b.id, business: x.name, slug: x.slug, city: x.city, how: b.how, startAt: b.startAt, endAt: b.endAt, status: b.status, arrival: trips.filter((t) => t.run.bookingId === b.id && t.run.leg === 'out').map((t) => ({ status: t.run.status, etaAt: t.run.etaAt }))[0] ?? null, itemsCents: b.itemsCents, deliveryCents: b.deliveryCents, taxCents: b.taxCents, confirmBy: b.confirmBy, pickupAddress: open ? x.address : '', phone: open ? x.phone : '', canReview: ['returned', 'paid_out'].includes(b.status) && !done.some((d) => d.id === b.id), lines: lines.filter((l) => l.bookingId === b.id).map((l) => ({ name: l.name, quantity: l.quantity, unitCents: l.unitCents })) }; }), prints: jobs.map((j) => ({ id: j.id, name: j.name, optionLabel: j.optionLabel, priceCents: j.priceCents, designCents: j.designCents, design: j.design, status: j.status, proof: j.proofId ? `/api/files/${j.proofId}` : null, tracking: j.tracking })) };
   };
   const orderOut = (o: typeof s.orders.$inferSelect) => ({ id: o.id, number: o.number, status: o.status, isTest: o.isTest, eventId: o.eventId, itemsCents: o.itemsCents, printCents: o.printCents, deliveryCents: o.deliveryCents, taxCents: o.taxCents, totalCents: o.totalCents, address: o.address, zip: o.zip, createdAt: o.createdAt });
   app.get('/orders', async (c) => { const u = me(c); const rows = await db.select().from(s.orders).where(and(eq(s.orders.userId, u.id), inArray(s.orders.status, ['paid', 'refunded']))).orderBy(desc(s.orders.createdAt)).limit(50); return c.json({ orders: await Promise.all(rows.map(async (o) => ({ ...orderOut(o), ...(await loadOrder(o.id)) }))) }); });
@@ -416,7 +423,7 @@ export function createApp(deps: Deps) {
     const checks = await db.select().from(s.businessChecks).where(eq(s.businessChecks.businessId, b.id));
     const now = new Date().toISOString();
     const [l] = await db.select({ month: sql<number>`count(*) filter (where ${s.leads.status} not in ('held','credited') and ${s.leads.createdAt} >= ${monthStart()})::int`, fresh: sql<number>`count(*) filter (where ${s.leads.status} = 'new' and ${s.leads.visibleAt} <= ${now})::int`, won: sql<number>`count(*) filter (where ${s.leads.status} = 'won')::int`, wonCents: sql<number>`coalesce(sum(${s.leads.quoteCents}) filter (where ${s.leads.status} = 'won' and ${s.leads.createdAt} >= ${monthStart()}), 0)::int`, limited: sql<number>`count(*) filter (where ${s.leads.status} = 'held' and ${s.leads.createdAt} >= ${monthStart()} and ${s.leads.checks} @> '[{"key":"limit","ok":false}]')::int` }).from(s.leads).where(eq(s.leads.businessId, b.id));
-    const [k] = await db.select({ waiting: sql<number>`count(*) filter (where ${s.bookings.status} = 'requested')::int`, upcoming: sql<number>`count(*) filter (where ${s.bookings.status} in ('accepted','out'))::int`, monthCents: sql<number>`coalesce(sum(${s.bookings.payoutCents}) filter (where ${s.bookings.status} in ('accepted','out','returned','paid_out') and ${s.bookings.createdAt} >= ${monthStart()}), 0)::int`, feeCents: sql<number>`coalesce(sum(${s.bookings.feeCents}) filter (where ${s.bookings.status} in ('accepted','out','returned','paid_out') and ${s.bookings.createdAt} >= ${monthStart()}), 0)::int`, grossCents: sql<number>`coalesce(sum(${s.bookings.itemsCents} + ${s.bookings.deliveryCents}) filter (where ${s.bookings.status} in ('accepted','out','returned','paid_out') and ${s.bookings.createdAt} >= ${monthStart()}), 0)::int` }).from(s.bookings).where(eq(s.bookings.businessId, b.id));
+    const [k] = await db.select({ waiting: sql<number>`count(*) filter (where ${s.bookings.status} = 'requested')::int`, upcoming: sql<number>`count(*) filter (where ${s.bookings.status} in ('accepted','out'))::int`, monthCents: sql<number>`coalesce(sum(${s.bookings.payoutCents} - ${s.bookings.driverCents}) filter (where ${s.bookings.status} in ('accepted','out','returned','paid_out') and ${s.bookings.createdAt} >= ${monthStart()}), 0)::int`, feeCents: sql<number>`coalesce(sum(${s.bookings.feeCents}) filter (where ${s.bookings.status} in ('accepted','out','returned','paid_out') and ${s.bookings.createdAt} >= ${monthStart()}), 0)::int`, grossCents: sql<number>`coalesce(sum(${s.bookings.itemsCents} + ${s.bookings.deliveryCents}) filter (where ${s.bookings.status} in ('accepted','out','returned','paid_out') and ${s.bookings.createdAt} >= ${monthStart()}), 0)::int` }).from(s.bookings).where(eq(s.bookings.businessId, b.id));
     const { stripeAccountId, stripeSubscriptionId, ownerId, ...safe } = b;
     return c.json({ ...safe, connected: Boolean(stripeAccountId), hasSubscription: Boolean(stripeSubscriptionId), checks, stats: { ...l, ...k } });
   });
@@ -461,7 +468,8 @@ export function createApp(deps: Deps) {
     const b = await mine(me(c));
     const rows = await db.select({ b: s.bookings, number: s.orders.number, address: s.orders.address, zip: s.orders.zip, phone: s.orders.phone, isTest: s.orders.isTest, customer: s.users.name }).from(s.bookings).innerJoin(s.orders, eq(s.orders.id, s.bookings.orderId)).leftJoin(s.users, eq(s.users.id, s.orders.userId)).where(and(eq(s.bookings.businessId, b.id), ne(s.bookings.status, 'unpaid'), isNotNull(s.orders.paidAt))).orderBy(asc(s.bookings.startAt)).limit(200);
     const lines = rows.length ? await db.select().from(s.bookingLines).where(inArray(s.bookingLines.bookingId, rows.map((r) => r.b.id))) : [];
-    return c.json({ bookings: rows.map((r) => { const open = ['accepted', 'out'].includes(r.b.status); return { id: r.b.id, number: r.number, isTest: r.isTest, customer: r.customer?.split(' ')[0] || 'Customer', status: r.b.status, how: r.b.how, startAt: r.b.startAt, endAt: r.b.endAt, confirmBy: r.b.confirmBy, city: zipCity(r.zip), address: open && r.b.how === 'delivery' ? `${r.address}, ${r.zip}` : '', phone: open ? r.phone : '', grossCents: r.b.itemsCents + r.b.deliveryCents, feeCents: r.b.feeCents, feeRate: r.b.feeRate, cardCostCents: r.b.cardCostCents, payoutCents: r.b.payoutCents, lines: lines.filter((l) => l.bookingId === r.b.id).map((l) => ({ name: l.name, quantity: l.quantity })) }; }) });
+    const trips = await runsFor(db, rows.map((r) => r.b.id));
+    return c.json({ shopZip: b.zip, bookings: rows.map((r) => { const open = ['accepted', 'out'].includes(r.b.status); return { id: r.b.id, number: r.number, isTest: r.isTest, customer: r.customer?.split(' ')[0] || 'Customer', status: r.b.status, how: r.b.how, startAt: r.b.startAt, endAt: r.b.endAt, confirmBy: r.b.confirmBy, city: zipCity(r.zip), address: open && r.b.how === 'delivery' ? `${r.address}, ${r.zip}` : '', phone: open ? r.phone : '', grossCents: r.b.itemsCents + r.b.deliveryCents, feeCents: r.b.feeCents, feeRate: r.b.feeRate, cardCostCents: r.b.cardCostCents, payoutCents: r.b.payoutCents, driverCents: r.b.driverCents, zip: r.zip, runs: trips.filter((t) => t.run.bookingId === r.b.id).map(runOut), lines: lines.filter((l) => l.bookingId === r.b.id).map((l) => ({ name: l.name, quantity: l.quantity })) }; }) });
   });
   app.post('/business/bookings/:id', async (c) => {
     const b = await mine(me(c)), id = uuid(c.req.param('id')), { action } = z.object({ action: z.enum(['accept', 'decline', 'handed_over', 'returned']) }).parse(await c.req.json());
@@ -470,6 +478,11 @@ export function createApp(deps: Deps) {
     if (action === 'decline') { const r = await refundBooking(deps, id, 'declined'); await tellCustomer(deps, own.orderId, `${b.name} could not take your booking`, `We sent ${money(r.cents)} back to your card. Find another business: ${config.url}/rentals`); return c.json({ status: 'declined' }); }
     const step = { accept: ['requested', 'accepted'], handed_over: ['accepted', 'out'], returned: ['out', 'returned'] } as const;
     const [from, to] = step[action];
+    if (action !== 'accept') {
+      const leg = action === 'handed_over' ? 'out' : 'back', trips = (await runsFor(db, [id])).filter((t) => t.run.leg === leg);
+      if (trips.some((t) => ['taken', 'loaded', 'arrived'].includes(t.run.status))) fail(409, `${trips[0].driver?.name.split(' ')[0] ?? 'Your driver'} is on this one, and marks it when it’s done.`);
+      await db.update(s.runs).set({ status: 'cancelled' }).where(and(eq(s.runs.bookingId, id), eq(s.runs.leg, leg), eq(s.runs.status, 'open')));
+    }
     const [row] = await db.update(s.bookings).set({ status: to, ...(to === 'returned' ? { returnedAt: new Date().toISOString() } : {}) }).where(and(eq(s.bookings.id, id), eq(s.bookings.status, from))).returning();
     if (!row) fail(409, 'This booking has already moved on. Refresh to see where it stands.');
     if (action === 'accept') await tellCustomer(deps, own.orderId, `${b.name} accepted your booking`, `You are all set.\n\n${config.url}/orders/${own.orderId}`);
@@ -485,10 +498,12 @@ export function createApp(deps: Deps) {
   app.post('/business/payouts', async (c) => {
     const u = me(c), b = await mine(u);
     if (!deps.payments) return fail(503, config.testPayments ? 'Payout setup opens once Stripe is connected. Test bookings work without it.' : 'Payout setup opens when payments are switched on');
-    const r = await deps.payments.onboard({ accountId: b.stripeAccountId, businessId: b.id, name: b.name, email: u.email });
+    const r = await deps.payments.onboard({ accountId: b.stripeAccountId, owner: { businessId: b.id }, back: '/business/dashboard', name: b.name, email: u.email });
     if (r.accountId !== b.stripeAccountId) await db.update(s.businesses).set({ stripeAccountId: r.accountId }).where(eq(s.businesses.id, b.id));
     return c.json({ url: r.url });
   });
+
+  driverRoutes(app, deps);
 
   /* ---------- Venue 44 staff ---------- */
   app.get('/admin', async (c) => {

@@ -16,7 +16,7 @@ import { runJobs } from './orders';
 import { pages } from './pages';
 import { lookupPermit } from './permit';
 import * as schema from './schema';
-import { removeDemo, seedDemo, seedPrint } from './seed';
+import { removeDemo, seedDemo, seedPrint, seedRuns } from './seed';
 import { stripePayments } from './stripe';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -55,7 +55,7 @@ async function main() {
   await migrate(pg, { migrationsFolder });
   const db = pg as unknown as DB;
   await seedPrint(db, demo);
-  if (demo) await seedDemo(db); else if (on('REMOVE_SAMPLES')) await removeDemo(db);
+  if (demo) { await seedDemo(db); await seedRuns(db); } else if (on('REMOVE_SAMPLES')) await removeDemo(db);
 
   const smtp = env('SMTP_HOST') ? nodemailer.createTransport({ host: env('SMTP_HOST'), port: Number(env('SMTP_PORT') || 465), secure: Number(env('SMTP_PORT') || 465) === 465, auth: { user: env('SMTP_USER'), pass: env('SMTP_PASS') } }) : null;
   const key = env('STRIPE_SECRET_KEY'), secret = env('STRIPE_WEBHOOK_SECRET');
@@ -87,7 +87,7 @@ async function main() {
 
   serve({ fetch: server.fetch, port }, () => console.log(`Venue 44 is running on port ${port}. Payments: ${key ? 'Stripe' : demo ? 'test' : 'off'}. Email: ${smtp ? 'on' : 'off'}.`));
   let busy = false;
-  const tick = async () => { if (busy) return; busy = true; try { await runJobs(deps); } catch (e) { console.error('jobs', e); } finally { busy = false; } };
+  const tick = async () => { if (busy) return; busy = true; try { await runJobs(deps); if (demo) await seedRuns(db); } catch (e) { console.error('jobs', e); } finally { busy = false; } };
   setInterval(tick, 10 * 60_000).unref();
   void tick();
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => void pool.end().finally(() => process.exit(0)));

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import type { Leg, RunStatus, Vehicle } from '../src/shared/driving';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 /** Always reads back as a full ISO string, because phones cannot parse the format Postgres prints. */
@@ -74,11 +75,25 @@ export const bookings = pgTable('bookings', {
   id: id(), orderId: uuid('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }), businessId: uuid('business_id').notNull().references(() => businesses.id), how: text('how').$type<'pickup' | 'delivery'>().notNull(),
   startAt: at('start_at').notNull(), endAt: at('end_at').notNull(), status: text('status').$type<'unpaid' | 'requested' | 'accepted' | 'declined' | 'out' | 'returned' | 'paid_out' | 'cancelled'>().notNull().default('unpaid'),
   itemsCents: integer('items_cents').notNull(), deliveryCents: integer('delivery_cents').notNull(), taxCents: integer('tax_cents').notNull(), feeRate: real('fee_rate').notNull(), feeCents: integer('fee_cents').notNull(), cardCostCents: integer('card_cost_cents').notNull(), payoutCents: integer('payout_cents').notNull(),
-  confirmBy: at('confirm_by'), refundId: text('refund_id'), transferId: text('transfer_id'), returnedAt: at('returned_at'), createdAt: created(),
+  confirmBy: at('confirm_by'), driverCents: integer('driver_cents').notNull().default(0), refundId: text('refund_id'), transferId: text('transfer_id'), returnedAt: at('returned_at'), createdAt: created(),
 }, (t) => [index('bookings_business').on(t.businessId, t.status), index('bookings_order').on(t.orderId)]);
 export const bookingLines = pgTable('booking_lines', {
   id: id(), bookingId: uuid('booking_id').notNull().references(() => bookings.id, { onDelete: 'cascade' }), itemId: uuid('item_id').references(() => items.id, { onDelete: 'set null' }), name: text('name').notNull(), quantity: integer('quantity').notNull(), unitCents: integer('unit_cents').notNull(),
 }, (t) => [index('lines_item').on(t.itemId)]);
+
+/** People and companies who carry rentals. A company signs in with one account and sends its own crew. */
+export const drivers = pgTable('drivers', {
+  id: id(), userId: uuid('user_id').unique().references(() => users.id, { onDelete: 'set null' }), kind: text('kind').$type<'solo' | 'company'>().notNull().default('solo'), name: text('name').notNull(), company: text('company').notNull().default(''), phone: text('phone').notNull().default(''),
+  zip: text('zip').notNull(), city: text('city').notNull(), radiusMiles: integer('radius_miles').notNull().default(20), vehicle: text('vehicle').$type<Vehicle>().notNull(), crew: integer('crew').notNull().default(1),
+  licenseDocId: uuid('license_doc_id'), insuranceDocId: uuid('insurance_doc_id'), insuranceExpires: date('insurance_expires', { mode: 'string' }), docsVerified: boolean('docs_verified').notNull().default(false),
+  status: text('status').$type<'live' | 'review' | 'waitlist' | 'suspended'>().notNull().default('review'), stripeAccountId: text('stripe_account_id'), payoutsReady: boolean('payouts_ready').notNull().default(false), isSample: boolean('is_sample').notNull().default(false), createdAt: created(),
+}, (t) => [index('drivers_status').on(t.status)]);
+/** One trip for one booking: the delivery, or the pickup afterwards. The shop pays for it out of its own payout. */
+export const runs = pgTable('runs', {
+  id: id(), bookingId: uuid('booking_id').notNull().references(() => bookings.id, { onDelete: 'cascade' }), driverId: uuid('driver_id').references(() => drivers.id, { onDelete: 'set null' }), leg: text('leg').$type<Leg>().notNull(), status: text('status').$type<RunStatus>().notNull().default('open'),
+  payCents: integer('pay_cents').notNull(), vehicle: text('vehicle').$type<Vehicle>().notNull(), crew: integer('crew').notNull().default(1), miles: real('miles').notNull(), note: text('note').notNull().default(''),
+  arriveAt: at('arrive_at').notNull(), etaAt: at('eta_at').notNull(), takenAt: at('taken_at'), loadedAt: at('loaded_at'), arrivedAt: at('arrived_at'), doneAt: at('done_at'), photoId: uuid('photo_id'), paidAt: at('paid_at'), transferId: text('transfer_id'), createdAt: created(),
+}, (t) => [index('runs_booking').on(t.bookingId), index('runs_driver').on(t.driverId, t.status), index('runs_open').on(t.status, t.arriveAt), uniqueIndex('runs_one_per_leg').on(t.bookingId, t.leg).where(sql`status in ('open', 'taken', 'loaded', 'arrived', 'done')`)]);
 
 export const printProducts = pgTable('print_products', {
   id: id(), slug: text('slug').notNull().unique(), name: text('name').notNull(), section: text('section').notNull(), description: text('description').notNull().default(''), ratio: real('ratio').notNull().default(1), shape: text('shape').$type<'card' | 'banner' | 'sign' | 'round' | 'fold' | 'box'>().notNull().default('card'),

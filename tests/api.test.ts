@@ -7,7 +7,7 @@ import { createApp } from '../server/app';
 import type { DB, Deps, PaymentEvent, Payments } from '../server/deps';
 import { runJobs } from '../server/orders';
 import * as s from '../server/schema';
-import { seedDemo, seedPrint } from '../server/seed';
+import { seedDemo, seedPrint, seedRuns } from '../server/seed';
 import { addDays, todayCentral } from '../src/shared/rules';
 
 let db: DB, app: ReturnType<typeof createApp>, deps: Deps, mail: { to: string; subject: string }[] = [];
@@ -207,6 +207,85 @@ describe('bookings', () => {
     deps.config.testPayments = false;
     const t = await signIn('off@x.test');
     expect((await call('/orders', { as: t, body: { cart: { window: null, rentals: [], how: {}, prints: [{ slug: 'banners', optionId: '1', design: 'wild', brief: 'Bright and simple please' }] }, ...extra } })).status).toBe(503);
+  });
+});
+
+describe('drivers', () => {
+  const papers = { kind: 'solo', company: '', phone: '4695550133', zip: '75034', radiusMiles: 30, vehicle: 'van', crew: 1 };
+  const photo = async (as: string) => { const f = new FormData(); f.set('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 1])], 'a.jpg', { type: 'image/jpeg' })); f.set('private', '1'); return (await call('/files', { as, raw: f })).json; };
+  it('carries one delivery from the shop to the photo, with one shared clock', async () => {
+    const host = await signIn('nina@x.test', 'Nina Reyes'), shop = await signIn('elm@x.test', 'Pat Elm'), marcus = await signIn('marcus@x.test', 'Marcus Webb'), dee = await signIn('dee@x.test', 'Dee Cole'); await own('elm-lane-rentals', shop);
+    const elm = await biz('elm-lane-rentals'), chair = (await call('/businesses/elm-lane-rentals')).json.items.find((i: any) => i.name.startsWith('White'));
+    const order = (await call('/orders', { as: host, body: { cart: cart(chair.id, 40, { [elm.id]: 'delivery' }), ...extra } })).json;
+    const k = (await call('/business/bookings', { as: shop })).json.bookings.find((b: any) => b.status === 'requested');
+    const ask = { legs: ['out', 'back'], payCents: 4500, vehicle: 'van', crew: 1, note: 'Back gate' };
+    expect((await call(`/business/bookings/${k.id}/runs`, { as: shop, body: ask })).status).toBe(409);
+    await call(`/business/bookings/${k.id}`, { as: shop, body: { action: 'accept' } });
+    expect((await call(`/business/bookings/${k.id}/runs`, { as: shop, body: { ...ask, payCents: 90000 } })).status).toBe(409);
+    expect((await call(`/business/bookings/${k.id}/runs`, { as: shop, body: ask })).status).toBe(201);
+    expect((await call(`/business/bookings/${k.id}/runs`, { as: shop, body: ask })).status).toBe(409);
+
+    for (const [as, name] of [[marcus, 'Marcus Webb'], [dee, 'Dee Cole']]) expect((await call('/driver', { as, body: { ...papers, name } })).json.status).toBe('live');
+    const open = (await call('/driver/runs', { as: marcus })).json.open.filter((r: any) => r.payCents === 4500);
+    expect(open).toHaveLength(2);
+    expect(JSON.stringify(open)).not.toContain('123 Main'); expect(JSON.stringify(open)).not.toContain('Back gate'); expect(JSON.stringify(open)).not.toContain('4695550144');
+    const [out, back] = ['out', 'back'].map((l) => open.find((r: any) => r.leg === l));
+    const both = await Promise.all([marcus, dee].map((as) => call(`/driver/runs/${out.id}/take`, { method: 'POST', as })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    const [win, lose] = both[0].status === 200 ? [marcus, dee] : [dee, marcus];
+    expect((await call(`/driver/runs/${out.id}`, { as: lose })).status).toBe(404);
+    expect((await call(`/driver/runs/${out.id}`, { as: win })).json.host).toMatchObject({ name: 'Nina', address: '123 Main Street' });
+    expect((await call(`/business/bookings/${k.id}`, { as: shop, body: { action: 'handed_over' } })).status).toBe(409);
+
+    expect((await call(`/driver/runs/${out.id}/step`, { as: win, body: { to: 'arrived' } })).status).toBe(409);
+    await call(`/driver/runs/${out.id}/step`, { as: win, body: { to: 'loaded' } });
+    await call(`/driver/runs/${out.id}/eta`, { as: win, body: { minutes: 15 } });
+    const seen = (await call(`/arrivals/${k.id}`, { as: host })).json.runs.find((r: any) => r.leg === 'out');
+    expect(Date.parse(seen.etaAt) - Date.parse(seen.arriveAt)).toBe(900_000);
+    expect(seen.payCents).toBeUndefined();
+    expect(mail.some((m) => m.to === 'nina@x.test' && m.subject.includes('15 minutes late'))).toBe(true);
+    await call(`/driver/runs/${out.id}/step`, { as: win, body: { to: 'arrived' } });
+    expect((await call(`/driver/runs/${out.id}/step`, { as: win, body: { to: 'done' } })).status).toBe(400);
+    const pic = await photo(win);
+    expect((await call(`/driver/runs/${out.id}/step`, { as: win, body: { to: 'done', photoId: pic.id } })).status).toBe(200);
+    for (const [as, want] of [[host, 200], [shop, 200], [win, 200], [lose, 404]] as const) expect((await call(`/files/${pic.id}`, { as })).status).toBe(want);
+    expect((await call(`/arrivals/${k.id}`, { as: host })).json.status).toBe('out');
+
+    await call(`/driver/runs/${back.id}/take`, { method: 'POST', as: lose });
+    for (const to of ['arrived', 'loaded', 'done']) expect((await call(`/driver/runs/${back.id}/step`, { as: lose, body: { to } })).status).toBe(200);
+    const end = (await call('/business/bookings', { as: shop })).json.bookings.find((b: any) => b.id === k.id);
+    expect(end).toMatchObject({ status: 'returned', driverCents: 9000 });
+    expect((await call(`/orders/${order.orderId}`, { as: host })).json.bookings[0].arrival.status).toBe('done');
+  });
+  it('pays the shop less the driver, and the driver once', async () => {
+    deps.payments = fakePay;
+    const old = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const [k] = await db.select().from(s.bookings).where(eq(s.bookings.driverCents, 9000));
+    await db.update(s.orders).set({ isTest: false, stripeChargeId: 'ch_9' }).where(eq(s.orders.id, k.orderId));
+    await db.update(s.businesses).set({ stripeAccountId: 'acct_shop' }).where(eq(s.businesses.id, k.businessId));
+    await db.update(s.drivers).set({ stripeAccountId: 'acct_driver', payoutsReady: true });
+    await db.update(s.runs).set({ doneAt: old }).where(eq(s.runs.bookingId, k.id)); await db.update(s.bookings).set({ returnedAt: old }).where(eq(s.bookings.id, k.id));
+    await runJobs(deps); await runJobs(deps);
+    expect(calls.transfer.map((t) => [t.accountId, t.cents]).sort()).toEqual([['acct_driver', 4500], ['acct_driver', 4500], ['acct_shop', k.payoutCents - 9000]]);
+  });
+  it('holds new drivers for a paper check once real payments are on', async () => {
+    deps.config.testPayments = false;
+    const t = await signIn('new@x.test'), d = (await call('/driver', { as: t, body: { ...papers, name: 'New Driver' } })).json;
+    expect(d.status).toBe('review');
+    expect((await call('/driver/runs', { as: t })).json.open).toEqual([]);
+    const [a, b] = [await photo(t), await photo(t)];
+    await call('/driver', { method: 'PUT', as: t, body: { ...papers, name: 'New Driver', licenseDocId: a.id, insuranceDocId: b.id, insuranceExpires: date } });
+    const [row] = await db.select().from(s.drivers).where(eq(s.drivers.name, 'New Driver'));
+    expect((await call(`/admin/drivers/${row.id}`, { as: t, body: { action: 'approve' } })).status).toBe(403);
+    await call('/auth/code', { body: { email: 'staff@venue44.test' } });
+    const { createHash } = await import('node:crypto'), token = 'a'.repeat(64); const [staff] = await db.insert(s.users).values({ email: 'boss@venue44.test', admin: true }).returning();
+    await db.insert(s.sessions).values({ tokenHash: createHash('sha256').update(token).digest('hex'), userId: staff.id, expiresAt: new Date(Date.now() + 1e7).toISOString() });
+    expect((await call(`/admin/drivers/${row.id}`, { as: token, body: { action: 'approve' } })).status).toBe(200);
+    expect((await call('/driver', { as: t })).json.status).toBe('live');
+  });
+  it('keeps sample runs on the coming weekend, once', async () => {
+    await seedRuns(db); await seedRuns(db);
+    expect(await db.select().from(s.runs).where(eq(s.runs.status, 'open'))).toHaveLength(4);
   });
 });
 

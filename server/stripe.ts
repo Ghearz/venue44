@@ -57,9 +57,9 @@ export function stripePayments(key: string, webhookSecret: string, url: string):
       const accountId = o.accountId ?? (await client.v2.core.accounts.create({
         contact_email: o.email, display_name: o.name, dashboard: 'express', identity: { country: 'us' },
         defaults: { responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
-        configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } }, metadata: { businessId: o.businessId },
-      }, { idempotencyKey: `account-${o.businessId}` })).id;
-      const link = await client.v2.core.accountLinks.create({ account: accountId, use_case: { type: 'account_onboarding', account_onboarding: { refresh_url: `${url}/business/dashboard?payouts=again`, return_url: `${url}/business/dashboard?payouts=done` } } });
+        configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } }, metadata: o.owner,
+      }, { idempotencyKey: `account-${Object.values(o.owner)[0]}` })).id;
+      const link = await client.v2.core.accountLinks.create({ account: accountId, use_case: { type: 'account_onboarding', account_onboarding: { refresh_url: `${url}${o.back}?payouts=again`, return_url: `${url}${o.back}?payouts=done` } } });
       return { accountId, url: link.url };
     },
     async accountReady(id) {
