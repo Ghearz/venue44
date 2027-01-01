@@ -34,15 +34,15 @@ export default function EventPlan() {
   const left = e.budgetCents - e.spentCents;
   const row = (s: Step) => { const on = s.status === 'done', l = link(s), n = note(s), acts = on ? null : <Row gap={8} style={wide ? undefined : { marginTop: 8 }}>{l && <Btn small kind="line" to={l[1]} label={`${l[0]}: ${s.label}`}>{l[0]}</Btn>}<Btn small kind="quiet" label={`Skip ${s.label}`} onPress={() => mark(s, 'skipped')}>Skip</Btn></Row>; return (
     <View key={s.id} style={{ flexDirection: 'row', gap: 14, alignItems: 'center', borderBottomWidth: 1, borderBottomColor: c.line, paddingVertical: 12 }}>
-      <Pressable role="checkbox" aria-checked={on} accessibilityState={{ checked: on }} accessibilityLabel={s.label} onPress={() => mark(s, on ? 'open' : 'done')} style={{ width: 44, height: 48, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 28, height: 34, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderWidth: 2, borderColor: on ? c.navy : c.blue, backgroundColor: on ? c.navy : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on && <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M4 13l5 5L20 6" stroke={c.cream} strokeWidth={3.5} fill="none" /></Svg>}</View></Pressable>
-      <View style={{ flex: 1, gap: 2 }}><T v="strong" color={on ? c.soft : c.navy}>{s.label}</T>{n ? <T v="small" color={c.good}>{n}</T> : <T v="small" color={c.soft}>{on ? 'Done' : `By ${prettyDate(addDays(e.date, -7 * s.weeks), { month: 'short', day: 'numeric' })}`}</T>}{!wide && acts}</View>
+      <Pressable role="checkbox" aria-checked={on} accessibilityState={{ checked: on }} accessibilityLabel={s.label} onPress={() => mark(s, on ? 'open' : 'done')} style={{ width: 44, height: 48, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 28, height: 34, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderWidth: 2, borderColor: on ? c.tan : c.blue, backgroundColor: on ? c.tan : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on && <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M4 13l5 5L20 6" stroke={c.onTan} strokeWidth={3.5} fill="none" /></Svg>}</View></Pressable>
+      <View style={{ flex: 1, gap: 2 }}><T v="strong" color={on ? c.soft : c.ink}>{s.label}</T>{n ? <T v="small" color={c.good}>{n}</T> : <T v="small" color={c.soft}>{on ? 'Done' : `By ${prettyDate(addDays(e.date, -7 * s.weeks), { month: 'short', day: 'numeric' })}`}</T>}{!wide && acts}</View>
       {wide && acts}
     </View>); };
   return (
     <Page>
-      <View style={{ backgroundColor: c.cream, flexDirection: 'row', marginBottom: wide ? 72 : 40, minHeight: wide ? 520 : 400 }}>
+      <View style={{ backgroundColor: c.card, flexDirection: 'row', marginBottom: wide ? 72 : 40, minHeight: wide ? 520 : 400 }}>
         <View style={{ flex: 1, paddingHorizontal: edge, paddingTop: 40, paddingBottom: wide ? 48 : 28, justifyContent: 'flex-end', gap: wide ? 12 : 6 }}>
-          <Big size={wide ? 300 : Math.min(160, 620 / Math.max(3, String(days).length * 1.9))} color={c.navy} style={{ marginLeft: -4 }}>{days > 0 ? String(days) : days === 0 ? 'Today' : 'Done'}</Big>
+          <Big size={wide ? 300 : Math.min(160, 620 / Math.max(3, String(days).length * 1.9))} color={c.ink} style={{ marginLeft: -4 }}>{days > 0 ? String(days) : days === 0 ? 'Today' : 'Done'}</Big>
           <T v="h2" level={1} style={wide ? { fontSize: 44, lineHeight: 54 } : undefined}>{days > 1 ? 'days to ' : days === 1 ? 'day to ' : ''}{e.title}</T><T>{prettyDate(e.date, { weekday: 'long', month: 'long', day: 'numeric' })}, {e.guests} guests</T>
           <Btn small kind="quiet" onPress={() => setEdit({ title: e.title, date: e.date, guests: String(e.guests), zip: e.zip, budget: dollars(e.budgetCents) })}>Edit details</Btn>
         </View>

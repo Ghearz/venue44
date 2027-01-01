@@ -21,7 +21,7 @@ const active = (to: string, path: string) => (to === '/' ? path === '/' : to ===
 function Count({ n }: { n: number }) {
   if (!n) return null;
   // The key restarts the pop each time the number changes.
-  return <Animated.View key={n} style={{ minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: c.tan, alignItems: 'center', justifyContent: 'center', animationName: { from: { transform: [{ scale: 0.4 }] }, '60%': { transform: [{ scale: 1.25 }] }, to: { transform: [{ scale: 1 }] } }, animationDuration: '320ms' }}><Text style={{ fontFamily: font.bold, fontSize: 12, color: c.navy }}>{n > 99 ? '99+' : n}</Text></Animated.View>;
+  return <Animated.View key={n} style={{ minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: c.tan, alignItems: 'center', justifyContent: 'center', animationName: { from: { transform: [{ scale: 0.4 }] }, '60%': { transform: [{ scale: 1.25 }] }, to: { transform: [{ scale: 1 }] } }, animationDuration: '320ms' }}><Text style={{ fontFamily: font.bold, fontSize: 12, color: c.onTan }}>{n > 99 ? '99+' : n}</Text></Animated.View>;
 }
 /** One header for all three sides. On the home page it lies on the sequin cloth and the big letters stand in for the logo. */
 export function Header({ over }: { over?: boolean }) {
@@ -34,7 +34,7 @@ export function Header({ over }: { over?: boolean }) {
   const others: [string, string][] = [...(side !== 'customer' ? [['/', 'Plan an event'] as [string, string]] : []), ...(side !== 'business' ? [[mine ? '/business/dashboard' : '/business', mine ? 'My business' : 'For vendors'] as [string, string]] : []), ...(side !== 'driver' ? [['/driver', driver ? 'My runs' : 'For drivers'] as [string, string]] : [])];
   const word = (to: string, label: string, quiet = false) => { const on = active(to, path); return <Go key={to} to={to} aria-current={on ? 'page' : undefined} style={{ height: 46, justifyContent: 'center' }}><Text style={{ fontFamily: font.medium, fontSize: 16, color: on ? c.tan : quiet ? c.onNavy : c.white, ...(over ? SHADE : {}) }}>{label}</Text></Go>; };
   return (
-    <View role="banner" style={{ backgroundColor: over ? 'transparent' : c.navy, paddingTop: top, zIndex: 5 }}>
+    <View role="banner" style={{ backgroundColor: over ? 'transparent' : c.deep, paddingTop: top, zIndex: 5 }}>
       {meta.testPayments && !path.startsWith('/driver/run') && <View style={{ backgroundColor: '#161D2E', paddingVertical: 7, paddingHorizontal: 16 }}><Text style={{ fontFamily: font.medium, fontSize: 13, lineHeight: 19, color: c.onNavy, textAlign: 'center' }}>Venue 44 is in testing. Listings are samples.</Text></View>}
       <Wrap style={{ maxWidth: over ? 1600 : undefined, flexDirection: 'row', alignItems: 'center', height: wide ? 84 : 64, gap: 34 }}>
         {!over && <Go to={side === 'business' ? '/business/dashboard' : side === 'driver' ? '/driver' : '/'} label="Venue 44 home"><Image source={logo} accessibilityLabel="Venue 44" style={{ height: wide ? 58 : 46, width: wide ? 74 : 58, resizeMode: 'contain' }} /></Go>}
@@ -63,7 +63,7 @@ export function Tabs() {
   if (wide || path.startsWith('/sign-in') || path.startsWith('/driver/run') || (side === 'driver' && !driver)) return null;
   const tabs = side === 'driver' ? driving : side === 'business' ? [['/business/dashboard', 'Schedule'], ['/business/leads', 'Requests'], ['/business/bookings', 'Bookings'], ['/business/items', 'Items']] : [['/', 'Home'], ['/find', 'Find'], ['/rentals', 'Rentals'], ['/plan', 'Plan'], ['/inbox', 'Inbox']];
   return (
-    <View role="navigation" style={{ flexDirection: 'row', backgroundColor: c.navy, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: c.night }}>
+    <View role="navigation" style={{ flexDirection: 'row', backgroundColor: c.deep, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: c.night }}>
       {tabs.map(([to, label]) => { const on = active(to, path); return <Go key={to} to={to} label={label} aria-current={on ? 'page' : undefined} style={{ flex: 1, height: 62, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Svg width={22} height={22} viewBox="0 0 24 24"><Path d={icons[to]} stroke={on ? c.tan : c.onNavy} strokeWidth={1.9} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg><Text style={{ fontFamily: font.medium, fontSize: 12, color: on ? c.tan : c.onNavy }}>{label}</Text></Go>; })}
     </View>
   );
@@ -72,7 +72,7 @@ export function Footer() {
   const wide = useWide();
   const col = (title: string, links: string[][]) => <View key={title} style={{ minWidth: wide ? 150 : '40%' as never }}><T color={c.onNavy} style={{ marginBottom: 8 }}>{title}</T>{links.map(([to, l]) => <Go key={to} to={to} style={{ minHeight: wide ? 36 : 46, justifyContent: 'center' }}><T v="strong" color={c.white}>{l}</T></Go>)}</View>;
   return (
-    <View role="contentinfo" style={{ backgroundColor: c.navy }}><Wrap style={{ paddingVertical: wide ? 88 : 56, flexDirection: wide ? 'row' : 'column', gap: 48, justifyContent: 'space-between' }}>
+    <View role="contentinfo" style={{ backgroundColor: c.deep }}><Wrap style={{ paddingVertical: wide ? 88 : 56, flexDirection: wide ? 'row' : 'column', gap: 48, justifyContent: 'space-between' }}>
       <View style={{ gap: 20, maxWidth: 320 }}><Image source={logo} accessibilityLabel="Venue 44" style={{ width: 152, height: 120, resizeMode: 'contain' }} /><T color={c.onNavy}>Spaces, vendors, rentals and printing for events in Frisco and North Texas.</T></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: wide ? 72 : 24, rowGap: 36 }}>
         {col('Plan', [['/find', 'Vendors'], ['/rentals', 'Rentals'], ['/print', 'Print'], ['/plan', 'My events']])}

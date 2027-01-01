@@ -26,13 +26,13 @@ function Request({ r, run }: { r: Inq; run: (p: string, b: object) => void }) {
     <T>{[r.date ? prettyDate(r.date) : 'No date yet', r.guests ? `${r.guests} guests` : null, zipCity(r.zip) ?? r.zip, r.budgetCents ? `budget ${money(r.budgetCents)}` : null].filter(Boolean).join(', ')}</T>
     <T>{r.email}{r.phone ? `, ${r.phone}` : ''}. Sent {when(r.createdAt)}.</T>
     {r.needs.length ? <T color={c.soft}>Looking for: {r.needs.map(categoryLabel).join(', ')}</T> : null}
-    {r.details ? <T style={{ backgroundColor: c.mist, padding: 14 }}>{r.details}</T> : null}
+    {r.details ? <T style={{ backgroundColor: c.card, padding: 14 }}>{r.details}</T> : null}
     <Field label="Staff note" multiline value={note} onChangeText={setNote} />
     <Row><Btn small onPress={() => void Linking.openURL(`mailto:${r.email}?subject=${subject}`)}>Email them</Btn>{Object.keys(STAGE).filter((k) => k !== r.status).map((k) => <Btn key={k} small kind="line" onPress={() => run(`intake/${r.id}`, { status: k, note })}>{`Mark ${STAGE[k].toLowerCase()}`}</Btn>)}{note !== r.staffNote && <Btn small kind="line" onPress={() => run(`intake/${r.id}`, { status: r.status, note })}>Save note</Btn>}<Btn small kind="danger" onPress={() => run(`intake/${r.id}`, { status: 'delete' })}>Delete, they asked</Btn></Row></View>;
 }
 function PrintJob({ j, run }: { j: Job; run: (p: string, b: object) => void }) {
   const [track, setTrack] = useState('');
-  return <View style={{ gap: 10 }}><Line /><Row style={{ justifyContent: 'space-between' }}><T v="h3">{j.name}, {j.optionLabel}</T><Tag>{{ file_check: 'Check the file', designing: 'Needs a design', proof: 'With the customer', printing: 'Order and ship' }[j.status] ?? j.status}</Tag></Row><T>Order {j.number}. Ship to {j.address}. {j.email}</T>{j.brief ? <T style={{ backgroundColor: c.mist, padding: 14 }}>{j.brief}</T> : null}
+  return <View style={{ gap: 10 }}><Line /><Row style={{ justifyContent: 'space-between' }}><T v="h3">{j.name}, {j.optionLabel}</T><Tag>{{ file_check: 'Check the file', designing: 'Needs a design', proof: 'With the customer', printing: 'Order and ship' }[j.status] ?? j.status}</Tag></Row><T>Order {j.number}. Ship to {j.address}. {j.email}</T>{j.brief ? <T style={{ backgroundColor: c.card, padding: 14 }}>{j.brief}</T> : null}
     <Row>{j.artwork && <Btn small kind="line" onPress={() => file(j.artwork!)}>Open their file</Btn>}{['designing', 'file_check'].includes(j.status) && <Upload isPrivate label="Send a proof" kind="tan" onDone={(f) => run(`prints/${j.id}`, { status: 'proof', proofId: f.id })} />}{j.status === 'file_check' && <Btn small onPress={() => run(`prints/${j.id}`, { status: 'printing' })}>File is good, print it</Btn>}</Row>
     {j.status === 'printing' && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-end' }}><Field label="Tracking number" value={track} onChangeText={setTrack} style={{ flex: 1 }} /><Btn small onPress={() => run(`prints/${j.id}`, { status: 'shipped', tracking: track })}>Mark as shipped</Btn></View>}</View>;
 }

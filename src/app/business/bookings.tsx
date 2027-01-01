@@ -19,7 +19,7 @@ function List() {
   // While a driver is on a trip, finishing it is up to them.
   const driven = (b: Booking, leg: string) => b.runs.some((r) => r.leg === leg && ['taken', 'loaded', 'arrived'].includes(r.status));
   return <Wrap style={{ gap: 40 }}><Chips value={show} onChange={setShow} options={[{ id: 'open', label: 'Open' }, { id: 'past', label: 'Past' }]} />{a.error ? <Notice tone="bad">{a.error}</Notice> : null}
-    {list.length ? list.map((b) => { const drivers = promised(b), cost = drivers > 0; return <View key={b.id} style={{ borderTopWidth: 2, borderTopColor: c.navy, paddingTop: 26, flexDirection: wide ? 'row' : 'column', gap: wide ? 64 : 24 }}>
+    {list.length ? list.map((b) => { const drivers = promised(b), cost = drivers > 0; return <View key={b.id} style={{ borderTopWidth: 2, borderTopColor: c.rule, paddingTop: 26, flexDirection: wide ? 'row' : 'column', gap: wide ? 64 : 24 }}>
       <View style={{ flex: wide ? 1 : undefined, gap: 14 }}>
         <T v="h1" level={2} style={wide ? { fontSize: 46, lineHeight: 54 } : { fontSize: 36, lineHeight: 44 }}>{b.lines.map(counted).join(', ')}</T>
         <Row><Tag tone={b.status === 'requested' ? 'tan' : BOOKING[b.status][1]}>{b.status === 'requested' ? 'Needs your yes' : b.status === 'out' ? 'With the customer' : b.status === 'paid_out' ? 'Paid out' : BOOKING[b.status][0]}</Tag><T>{dayName(b.startAt)}, {hmFull(b.startAt)} to {dayOf(b.endAt) === dayOf(b.startAt) ? '' : `${dayName(b.endAt)}, `}{hmFull(b.endAt)}</T></Row>

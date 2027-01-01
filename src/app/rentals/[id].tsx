@@ -19,7 +19,7 @@ export default function Rental() {
   const party = Number(guests) || 0, need = i.category !== 'Tables and chairs' || !party ? 0 : /chair/i.test(i.name) ? party : /table/i.test(i.name) ? Math.ceil(party / 8) : 0;
   const inCart = cart.rentals.find((r) => r.itemId === i.id)?.quantity ?? 0, left = i.left == null ? i.quantity : i.left, q = own ?? Math.max(1, Math.min(need - inCart, i.quantity)), free = left - inCart, short = q + inCart > left;
   return (
-    <Page><View style={{ backgroundColor: c.cream, flexDirection: wide ? 'row' : 'column', marginBottom: -120, paddingBottom: wide ? 0 : 56 }}>
+    <Page><View style={{ backgroundColor: c.card, flexDirection: wide ? 'row' : 'column', marginBottom: -120, paddingBottom: wide ? 0 : 56 }}>
       <Photo src={i.photo} label={i.name} style={wide ? { width: '46%', minHeight: 760 } : { height: 380 }} />
       <View style={{ flex: wide ? 1 : undefined, maxWidth: 720, gap: 24, paddingHorizontal: wide ? 72 : 24, paddingVertical: wide ? 72 : 32 }}>
         <View style={{ gap: 12 }}><T v="hero" style={wide && i.name.length > 18 ? { fontSize: 68, lineHeight: 76 } : undefined}>{i.name}</T><T v="h3">{money(i.priceCents)} {i.unit}</T><Row><Go to={`/b/${i.businessSlug}`}><T style={{ textDecorationLine: 'underline' }}>{i.businessName}, {i.city}</T></Go>{i.insured || i.isSample ? <T>{[i.insured && 'Insurance on file', i.isSample && 'Sample listing'].filter(Boolean).join(', ')}</T> : null}</Row></View>

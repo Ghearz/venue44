@@ -51,7 +51,7 @@ function Proof({ r, done, cancel }: { r: Run; done: () => void; cancel: () => vo
 }
 function Active({ r, reload }: { r: Run; reload: () => void }) {
   const a = useAction(), [sun, setSun] = useSun(), [late, setLate] = useState(false), [drop, setDrop] = useState(false), [photo, setPhoto] = useState(false), w = useWindowDimensions().width, wide = useWide();
-  const t = target(r), ink = sun ? c.navy : c.white, quiet = sun ? c.soft : c.onNavy, line = sun ? 'line' : 'cream', canShift = ['taken', 'loaded'].includes(r.status) && !(r.leg === 'back' && r.status === 'loaded'), shifted = Math.round((Date.parse(r.etaAt) - Date.parse(r.arriveAt)) / 60_000);
+  const t = target(r), ink = sun ? c.navy : c.white, quiet = sun ? '#566079' : c.onNavy, line = sun ? 'line' : 'cream', canShift = ['taken', 'loaded'].includes(r.status) && !(r.leg === 'back' && r.status === 'loaded'), shifted = Math.round((Date.parse(r.etaAt) - Date.parse(r.arriveAt)) / 60_000);
   // A bump on the road should not move the run on, so each step waits five seconds for an undo.
   const [held, setHeld] = useState(false), step = useRef<(() => void) | null>(null);
   useEffect(() => {

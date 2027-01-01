@@ -60,4 +60,4 @@ npm run typecheck
 
 The moving sequin background is switched off (`GLIMMER` in `src/brand/theme.ts`). Its code is `src/ui/shimmer.web.tsx` on the web and three stills of the same cloth that fade into each other in the phone apps (`src/ui/shimmer.tsx`). `node scripts/shimmer.mjs assets/look` redraws the stills.
 
-The title font is Antonio, standing in for Milleniapolis until its licence is confirmed. Swap it in `src/brand/theme.ts` and `src/app/_layout.tsx`.
+The title font is Smooch Sans (free for websites), standing in for Milleniapolis: only a demo copy of Milleniapolis exists, and it may not be used commercially. Buy a web licence from its maker, ikiiko, before swapping it in. Swap it in `src/brand/theme.ts` and `src/app/_layout.tsx`.

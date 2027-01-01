@@ -9,6 +9,7 @@
   "dependencies": {
     "@expo-google-fonts/antonio": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.3",
+    "@expo-google-fonts/smooch-sans": "^0.4.2",
     "@hono/node-server": "^2.2.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "drizzle-orm": "^0.45.4",

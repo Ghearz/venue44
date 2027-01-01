@@ -42,7 +42,7 @@ export default function Home() {
         <Tall look="birthday" h={540} position="72% 60%" title="Milestones" text="Light-up numbers, balloons, and a room that fits everyone." to="/plan/new?type=birthday" label="Light-up number 50 beside blue and gold balloons" />
       </>, { flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'stretch', gap: wide ? 32 : 56, paddingVertical: wide ? 128 : 72 })}
 
-      <View style={{ backgroundColor: c.cream, flexDirection: wide ? 'row' : 'column', alignItems: 'center' }}>
+      <View style={{ backgroundColor: c.card, flexDirection: wide ? 'row' : 'column', alignItems: 'center' }}>
         <Photo src="/demo/chair-cut.png" label="White folding chair" style={{ width: wide ? '50%' : '100%', height: wide ? 720 : 420 }} />
         <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', gap: 28, paddingHorizontal: pad, paddingBottom: wide ? 72 : 64, paddingTop: wide ? 72 : 8, paddingRight: wide ? w * 0.07 : pad }}>
           <T v="hero" level={2}>120 chairs, set before anyone arrives</T>
@@ -59,11 +59,11 @@ export default function Home() {
           <Part who="Your driver" title="The venue, back gate." text="Gate code, load list and who to call, on one screen." to="/driver" />
         </View></>)}</Stage>
 
-      <View style={{ backgroundColor: c.navy }}>
+      <View style={{ backgroundColor: c.deep }}>
         <Photo look={LOOK.holiday} label="Light-up letters on a lawn at night" position="50% 62%" style={{ height: wide ? Math.min(640, w * 0.4) : 300 }} />
         {wrap(([['Invitations to banners, printed and at your door', 'Open the print shop', '/print'], [`Fill your Saturdays with bookings that fit`, 'List your business', '/business'], ['See the pay, miles and time before you take a run', 'Drive with Venue 44', '/driver']] as const).map(([t, b, to], i) => <View key={to} style={{ flex: wide ? 1 : undefined, gap: 32, justifyContent: 'space-between', alignItems: 'flex-start' }}><T v="h1" level={2} color={c.cream} style={wide ? { fontSize: 50, lineHeight: 60, maxWidth: 400 } : undefined}>{t}</T><Btn kind={i === 0 ? 'tan' : 'cream'} to={to}>{b}</Btn></View>), { flexDirection: wide ? 'row' : 'column', gap: wide ? 64 : 64, paddingTop: wide ? 88 : 56, paddingBottom: 8 })}
       </View>
-      <View style={{ height: 120, marginBottom: -120, backgroundColor: c.navy }} />
+      <View style={{ height: 120, marginBottom: -120, backgroundColor: c.deep }} />
 
       <Sheet open={edit === 'type'} onClose={close} title="What are you planning?"><Chips value={type} onChange={(t) => { setType(t); setGuests(String(eventType(t).guests)); close(); }} options={EVENT_TYPES.map((e) => ({ id: e.id, label: e.label }))} /></Sheet>
       <Sheet open={edit === 'guests'} onClose={close} title="How many guests?"><Field label="Guests" autoFocus inputMode="numeric" maxLength={4} value={guests} onChangeText={(t) => setGuests(t.replace(/\D/g, ''))} onSubmitEditing={close} /><Btn disabled={!Number(guests)} onPress={close}>Done</Btn></Sheet>
