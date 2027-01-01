@@ -31,7 +31,7 @@
       "expo-secure-store",
       "expo-web-browser",
       ["expo-splash-screen", { "image": "./assets/logo-dark-bg.png", "imageWidth": 220, "backgroundColor": "#202940" }],
-      ["expo-image-picker", { "photosPermission": "Venue 44 uses the photos you choose for your business page, your items and your print designs.", "cameraPermission": false, "microphonePermission": false }]
+      ["expo-image-picker", { "photosPermission": "Venue 44 uses the photos you choose for your business page, your items, your print designs and your deliveries.", "cameraPermission": "Drivers take a photo of the setup, so the host and the shop can see everything is in place.", "microphonePermission": false }]
     ]
   }
 }

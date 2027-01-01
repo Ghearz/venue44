@@ -19,7 +19,7 @@ export default function Rentals() {
       <Head title="Rentals" text="Set your dates once. They carry through to everything you add."><WhenFields dark value={cart.window} onChange={cart.setWindow} /><Field dark label="Search rentals" value={q} onChangeText={setQ} placeholder="Chairs, tents, photo booth" style={{ maxWidth: 420, width: '100%' }} /></Head>
       <ChipRow><Chip on={!p.category} onPress={() => pick('')}>Everything</Chip>{ITEM_CATEGORIES.map((x) => <Chip key={x} on={p.category === x} onPress={() => pick(x)}>{x}</Chip>)}</ChipRow>
       {error ? <Problem error={error} retry={reload} /> : !data ? <Loading tall /> : <Wrap style={{ opacity: loading ? 0.5 : 1, gap: 32 }}>
-        {data.items.length ? <Grid min={wide ? 230 : 150} gap={wide ? 28 : 18}>{data.items.map((i) => <ItemCard key={i.id} i={i} />)}</Grid> : <Empty title="Nothing here yet" text="No business near you has listed this. You can still ask rental shops for a quote."><Btn to="/find?category=rentals">See rental shops</Btn></Empty>}
+        {data.items.length ? <Grid min={wide ? 270 : 150} gap={wide ? 40 : 20}>{data.items.map((i) => <ItemCard key={i.id} i={i} />)}</Grid> : <Empty title="Nothing here yet" text="No business near you has listed this. You can still ask rental shops for a quote."><Btn to="/find?category=rentals">See rental shops</Btn></Empty>}
         {(page > 0 || data.more) && <View style={{ flexDirection: 'row', gap: 12 }}>{page > 0 && <Btn small kind="line" onPress={() => setPage(page - 1)}>Previous</Btn>}{data.more && <Btn small kind="line" onPress={() => setPage(page + 1)}>Next</Btn>}</View>}
       </Wrap>}
     </Page>

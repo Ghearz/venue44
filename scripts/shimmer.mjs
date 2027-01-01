@@ -14,7 +14,7 @@ for (const [name, [w, h, dpr]] of Object.entries(sizes)) for (const [i, sec] of 
     for (const [k, s] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]]) { const x = g.createShader(k); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); g.attachShader(p, x); }
     g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'p'); g.vertexAttribPointer(g.getAttribLocation(p, 'p'), 2, g.FLOAT, false, 0, 0);
     const u = (n) => g.getUniformLocation(p, n); g.viewport(0, 0, c.width, c.height); g.uniform2f(u('size'), w, h); g.uniform1f(u('dpr'), dpr); g.uniform1f(u('t'), 0); g.uniform2f(u('lamp'), ...lampAt(sec)); g.drawArrays(g.TRIANGLES, 0, 3);
-    return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+    return c.toDataURL('image/jpeg', 0.7).split(',')[1];
   }, [w, h, dpr, sec]);
   writeFileSync(`${out}/shimmer-${name}-${i}.jpg`, Buffer.from(b64, 'base64'));
 }

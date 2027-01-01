@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { web } from '../brand/theme';
 
-/** On the web, the next page opens through an arch (see global.css). Phones use their own screen transitions. */
+/** On the web, the next page is painted in from the left (see global.css). Phones use their own screen transitions. */
 export function go(href: string, how: 'push' | 'replace' = 'push') {
   const move = () => router[how](href as Href);
   const doc = web ? (document as Document & { startViewTransition?: (f: () => Promise<void>) => unknown }) : null;

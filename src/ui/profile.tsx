@@ -31,7 +31,7 @@ export const Papers = ({ d, set }: Props) => <>
   {d.insuranceDocId && <DateField label="It expires on" value={d.insuranceExpires ?? ''} min={todayCentral()} onChange={(insuranceExpires) => set({ insuranceExpires })} />}
 </>;
 export const Photos = ({ d, set, tier }: Props & { tier: TierId }) => <>
-  <Row gap={12}>{d.photos.map((p, i) => <View key={p} style={{ gap: 4 }}><Photo src={p} shape={i ? 'plain' : 'arch'} label={`Photo ${i + 1}`} style={{ width: 120, height: 130 }} /><Pressable role="button" onPress={() => set({ photos: d.photos.filter((x) => x !== p) })} style={{ minHeight: 44, justifyContent: 'center' }}><T v="small" color={c.blue} style={{ textDecorationLine: 'underline' }}>Remove</T></Pressable></View>)}</Row>
+  <Row gap={12}>{d.photos.map((p, i) => <View key={p} style={{ gap: 4 }}><Photo src={p} label={`Photo ${i + 1}`} style={{ width: 120, height: 130 }} /><Pressable role="button" onPress={() => set({ photos: d.photos.filter((x) => x !== p) })} style={{ minHeight: 44, justifyContent: 'center' }}><T v="small" color={c.blue} style={{ textDecorationLine: 'underline' }}>Remove</T></Pressable></View>)}</Row>
   {d.photos.length < TIERS[tier].photos ? <Upload label="Add a photo" onDone={(f) => set({ photos: [...d.photos, f.url] })} /> : null}<T v="small" color={c.soft}>{d.photos.length} of {TIERS[tier].photos}. The first one is your cover. Use only photos you have the right to share.</T>
 </>;
 export const More = ({ d, set, tier }: Props & { tier: TierId }) => {

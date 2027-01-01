@@ -15,7 +15,7 @@ export default function OrderPage() {
   if (error && !o) return <Page><Problem error={error} retry={reload} /></Page>;
   if (!o) return <Page footer={false}><Loading tall /></Page>;
   return (
-    <Page><Wrap style={{ paddingTop: 40, gap: 24 }}>
+    <Page><Wrap style={{ paddingTop: 64, gap: 32 }}>
       <T v="h1">{o.status === 'paid' ? `Order ${o.number} is in` : o.status === 'pending' ? 'Confirming your payment' : 'This order was not paid'}</T>
       {o.isTest && <Notice>This is a test order. No card was charged.</Notice>}
       {o.status === 'expired' && <><T>The items went back on the shelf and you were not charged.</T><Btn to="/cart">Back to your cart</Btn></>}

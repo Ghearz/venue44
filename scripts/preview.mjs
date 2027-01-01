@@ -24,10 +24,10 @@ await build({ entryPoints: ['scripts/preview-boot.ts'], outfile: 'preview/boot.j
 writeFileSync('preview/boot.js', readFileSync('preview/boot.js', 'utf8').replaceAll('`/demo/', '`./demo/'));
 writeFileSync('preview/index.html', `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Venue 44 app preview</title>
-<meta name="claude:search" content="A working preview of the Venue 44 event marketplace app. Visitors pick a kind of event, get a checklist, search vendors, ask for quotes, book rentals, order printing, and see the business side. Navy, tan and cream with arched photos. Sample businesses and test orders only.">
+<meta name="claude:search" content="A working preview of the Venue 44 event marketplace app. Visitors pick a kind of event, get a checklist, search vendors, ask for quotes, book rentals, order printing, and see the vendor and driver sides. Midnight sequin cloth, tan and champagne. Sample businesses and test orders only.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${css.map((c) => `<link rel="stylesheet" href="${c}">`).join('\n')}
-<style>#door{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:24px;background:#202940;color:#F1DDB5;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}#door i{width:120px;height:160px;border:2px solid #DAAD83;border-bottom:0;border-radius:60px 60px 0 0;background:linear-gradient(#2F4A72,#221E54)}</style></head>
+<style>#door{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:24px;background:#202940;color:#F1DDB5;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}#door i{width:120px;height:160px;border:2px solid #DAAD83;border-bottom:0;border-radius:60px 60px 0 0;background:linear-gradient(#2F4A72,#121722)}</style></head>
 <body data-scripts='${JSON.stringify(scripts)}' data-total="${readdirSync('preview/db').reduce((a, f) => a + statSync(`preview/db/${f}`).size, 0)}">
 <div id="root"></div><div id="door"><i></i><span id="note" role="status">Opening the doors</span></div>
 <script type="module" src="./boot.js"></script></body></html>`);

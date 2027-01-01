@@ -22,7 +22,7 @@ export function pages(db: DB, shell: string, url: string, demo: boolean) {
 
   app.get('/robots.txt', (c) => c.text(demo ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /api/\nSitemap: ${url}/sitemap.xml\n`));
   app.get('/sitemap.xml', async (c) => {
-    const paths = ['/', '/find', '/rentals', '/print', '/business', ...CATEGORIES.map((x) => `/find?category=${x.id}`), ...(await live()).map((b) => `/b/${b.slug}`)];
+    const paths = ['/', '/find', '/rentals', '/print', '/business', '/driver', ...CATEGORIES.map((x) => `/find?category=${x.id}`), ...(await live()).map((b) => `/b/${b.slug}`)];
     return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((p) => `<url><loc>${esc(url + p)}</loc></url>`).join('')}</urlset>`, 200, { 'content-type': 'application/xml' });
   });
   app.get('*', async (c) => {
@@ -37,6 +37,7 @@ export function pages(db: DB, shell: string, url: string, demo: boolean) {
       page = { title: 'Party rentals in Frisco, TX | Venue 44', text: 'Tables, chairs, tents, bounce houses, light-up letters and photo booths from local businesses. Pick your dates and book online.', body: `<ul>${rows.map((i) => `<li><a href="/rentals/${i.id}">${esc(i.name)}</a> ${money(i.cents)}</li>`).join('')}</ul>` };
     } else if (path === '/print') page = { title: 'Event printing: invitations, banners and signs | Venue 44', text: 'Invitations, welcome signs, banners, menus and favor stickers. Upload a design or have Wild Monkey make one.' };
     else if (path === '/business') page = { title: 'List your event business | Venue 44', text: 'Get found by people planning events in Frisco and North Texas. Free to list, with paid plans that lower or remove the booking fee.' };
+    else if (path === '/driver') page = { title: 'Drive for event shops in Frisco, TX | Venue 44', text: 'Move chairs, tents and tables between event shops and parties. See the pay, the load and the times before you take a run. For independent drivers and moving companies.' };
     else if (path.startsWith('/legal/')) page = { title: path.endsWith('privacy') ? 'Privacy | Venue 44' : 'Terms | Venue 44', text: 'How Venue 44 works and what we do with your information.', index: true };
     else if (slug) {
       const [b] = await db.select().from(s.businesses).where(and(eq(s.businesses.slug, slug), eq(s.businesses.status, 'live')));

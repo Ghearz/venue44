@@ -1,79 +1,74 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
-import { arch, c, MAX } from '../brand/theme';
-import { useApi } from '../lib/api';
+import { useState, type ReactNode } from 'react';
+import { Text, useWindowDimensions, View } from 'react-native';
+import { LOOK } from '../brand/look';
+import { c, font } from '../brand/theme';
 import { go } from '../lib/nav';
-import { CATEGORIES, EVENT_TYPES, LAUNCH_ZIP } from '../shared/catalog';
-import { addDays, todayCentral } from '../shared/rules';
-import { BizCard, ItemCard, type Biz, type Item } from '../ui/cards';
-import { Btn, DateField, Field, Go, Grid, Page, Photo, T, usePad, useWide, Wrap } from '../ui/kit';
-import { Piece } from '../ui/print';
+import { EVENT_TYPES, eventType, LAUNCH_ZIP } from '../shared/catalog';
+import { addDays, prettyDate, todayCentral, zipCity } from '../shared/rules';
+import { Big } from '../ui/day';
+import { Btn, Calendar, Chips, Field, Go, Page, Photo, Sheet, Stage, T, usePad, useWide } from '../ui/kit';
+import { Header } from '../ui/shell';
+import { Word } from '../ui/word';
 
-function Doors({ value, onPick }: { value: string; onPick: (id: string) => void }) {
-  const wide = useWide(), pad = usePad(), still = useReducedMotion();
-  const doors = EVENT_TYPES.map((e, i) => {
-    const on = e.id === value;
-    return (
-      <Animated.View key={e.id} style={[wide ? { flexGrow: on ? 2.6 : 1, flexBasis: 0, minWidth: 0 } : { width: on ? 216 : 124 }, { transitionProperty: ['flexGrow', 'width'], transitionDuration: still ? 0 : '480ms', transitionTimingFunction: 'ease-out' },
-        // Runs once: the doors rise in order when the page opens.
-        still ? {} : { animationName: { from: { transform: [{ translateY: 90 }], opacity: 0 }, to: { transform: [{ translateY: 0 }], opacity: 1 } }, animationDuration: '620ms', animationDelay: `${i * 55}ms`, animationFillMode: 'backwards', animationTimingFunction: 'ease-out' }]}>
-        <Pressable role="radio" aria-checked={on} accessibilityState={{ checked: on }} accessibilityLabel={e.label} onPress={() => onPick(e.id)} style={{ gap: 12 }}>
-          <View style={[arch, { padding: 5, borderWidth: 2, borderBottomWidth: 0, borderColor: on ? c.tan : c.blue }]}><Photo src={`/demo/${e.photo}.jpg`} shape="arch" style={{ height: wide ? 330 : 230, opacity: on ? 1 : 0.72 }} /></View>
-          <T v="h3" center color={on ? c.cream : c.white}>{e.label}</T>
-        </Pressable>
-      </Animated.View>
-    );
-  });
-  if (wide) return <View role="radiogroup" accessibilityLabel="Kind of event" style={{ flexDirection: 'row', gap: 14, width: '100%', maxWidth: MAX + 80, alignSelf: 'center', paddingHorizontal: 40 }}>{doors}</View>;
-  return <ScrollView horizontal role="radiogroup" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: pad }}>{doors}</ScrollView>;
-}
+const SAY: Record<string, string> = { wedding: 'wedding', birthday: 'birthday', kids: 'kids’ party', baby: 'baby shower', reunion: 'family reunion', holiday: 'holiday party', other: 'get-together' };
+/** A word in the headline that you can change. */
+const Pick = ({ children, label, onPress }: { children: string; label: string; onPress: () => void }) => <Text role="button" accessibilityLabel={`${label}: ${children}. Change`} onPress={onPress} {...({ tabIndex: 0, onKeyDown: (e: { key: string; preventDefault: () => void }) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPress(); } } } as object)} style={{ color: c.cream, textDecorationLine: 'underline', textDecorationColor: c.tan, ...({ textUnderlineOffset: '0.18em', textDecorationThickness: 2 } as object) }}>{children}</Text>;
+const Tall = ({ look, h, title, text, to, position, label }: { look: keyof typeof LOOK; h: number; title: string; text: string; to: string; position: string; label: string }) => { const wide = useWide(); return <Go to={to} label={title} style={{ flex: wide ? 1 : undefined, gap: 20 }}><Photo look={LOOK[look]} label={label} position={position} style={{ height: wide ? h : 420 }} /><View style={{ gap: 6 }}><T v="h2" level={3} style={wide ? { fontSize: 42, lineHeight: 50 } : undefined}>{title}</T><T color={c.soft} style={{ maxWidth: 340 }}>{text}</T></View></Go>; };
+const Part = ({ who, title, text, to }: { who: string; title: string; text: string; to: string }) => { const wide = useWide(); return <Go to={to} label={`${who}: ${title}`} style={{ flex: wide ? 1 : undefined, borderTopWidth: 2, borderTopColor: c.cream, paddingTop: 22, gap: 10 }}><T color={c.onNavy}>{who}</T><T v="h2" level={3} color={c.white}>{title}</T><T color={c.onNavy} style={{ maxWidth: 320 }}>{text}</T></Go>; };
 
 export default function Home() {
-  const wide = useWide();
-  const [type, setType] = useState('wedding'), e = EVENT_TYPES.find((x) => x.id === type)!;
-  const [date, setDate] = useState(addDays(todayCentral(), 75)), [guests, setGuests] = useState(''), [zip, setZip] = useState(LAUNCH_ZIP), [budget, setBudget] = useState('');
-  const biz = useApi<{ businesses: Biz[] }>(`/businesses?zip=${LAUNCH_ZIP}`), items = useApi<{ items: Item[] }>('/items');
-  const start = () => go(`/plan/new?${new URLSearchParams({ type, date, guests: guests || String(e.guests), zip, budget })}`);
+  const wide = useWide(), pad = usePad(), w = useWindowDimensions().width, inner = Math.min(w, 1600) - pad * 2;
+  const [type, setType] = useState('wedding'), [date, setDate] = useState(addDays(todayCentral(), 71)), [guests, setGuests] = useState('120'), [zip, setZip] = useState(LAUNCH_ZIP), [edit, setEdit] = useState<'' | 'type' | 'guests' | 'date' | 'zip'>('');
+  const city = zipCity(zip), q = new URLSearchParams({ type, date, guests, zip });
+  const wrap = (children: ReactNode, style?: object) => <View style={[{ width: '100%', maxWidth: 1600, alignSelf: 'center', paddingHorizontal: pad }, style]}>{children}</View>;
+  const headline = Math.min(wide ? 60 : 50, Math.max(40, w * (wide ? 0.041 : 0.125)));
+  const close = () => setEdit('');
   return (
     <Page>
-      <View style={{ backgroundColor: c.navy, paddingTop: wide ? 52 : 32, overflow: 'hidden' }}>
-        <Wrap style={{ gap: 16, marginBottom: wide ? 36 : 24 }}><T v="hero" color={c.cream}>What are you celebrating?</T><T color={c.onNavy} style={{ maxWidth: 620, fontSize: 18, lineHeight: 28 }}>Pick one. We’ll line up the space, the vendors, the rentals and the printing around it, starting in Frisco.</T></Wrap>
-        <Doors value={type} onPick={setType} />
-        <View style={{ backgroundColor: c.blue, marginTop: 20 }}><Wrap style={{ paddingVertical: 28, flexDirection: wide ? 'row' : 'column', gap: 16, alignItems: wide ? 'flex-end' : 'stretch' }}>
-          <DateField dark label="Date" value={date} min={addDays(todayCentral(), 1)} onChange={setDate} style={wide ? { flex: 1.2 } : undefined} />
-          <View style={{ flexDirection: 'row', gap: 12, flex: wide ? 3 : undefined }}>
-            <Field dark label="Guests" inputMode="numeric" placeholder={String(e.guests)} value={guests} onChangeText={setGuests} style={{ flex: 1 }} />
-            <Field dark label="ZIP" inputMode="numeric" maxLength={5} value={zip} onChangeText={setZip} style={{ flex: 1 }} />
-            <Field dark label="Budget" prefix="$" inputMode="numeric" value={budget} onChangeText={setBudget} style={{ flex: 1.2 }} />
+      <Stage style={{ paddingBottom: wide ? 88 : 40, minHeight: wide ? 780 : undefined }}>
+        <Header over />
+        {wrap(<>
+          <Word type={type} width={wide ? Math.min(800, inner * 0.57) : Math.min(inner * 0.9, 420)} />
+          <View style={{ flex: wide ? 1 : undefined, gap: wide ? 36 : 28, maxWidth: 560 }}>
+            <Text role="heading" {...({ 'aria-level': 1 } as object)} style={{ fontFamily: font.title, fontSize: headline, lineHeight: headline * 1.24, letterSpacing: -headline * 0.01, color: c.white }}>We’re planning a <Pick label="Kind of event" onPress={() => setEdit('type')}>{SAY[type]}</Pick> for <Pick label="Guests" onPress={() => setEdit('guests')}>{guests || '120'}</Pick> on <Pick label="Date" onPress={() => setEdit('date')}>{prettyDate(date, { month: 'long', day: 'numeric' })}</Pick> in <Pick label="Place" onPress={() => setEdit('zip')}>{city ?? 'Frisco'}</Pick>.</Text>
+            <View style={{ gap: 18, alignItems: 'flex-start' }}><Btn to={`/find?${q}`} style={{ minWidth: 230, alignSelf: wide ? 'flex-start' : 'stretch' }}>See who’s free</Btn><T color={c.white} style={{ maxWidth: 360 }}>Tap an underlined word to change it. We show the spaces, vendors and rentals open on your date.</T><Btn small kind="glow" to={`/plan/new?${q}`}>Or start with a checklist</Btn></View>
           </View>
-          <Btn onPress={start} style={{ alignSelf: wide ? 'flex-end' : 'stretch' }}>Start my plan</Btn>
-        </Wrap></View>
+        </>, { flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'stretch', justifyContent: 'space-between', gap: wide ? Math.min(150, w * 0.08) : 40, paddingTop: wide ? 36 : 20 })}
+      </Stage>
+
+      {wrap(<>
+        <Tall look="votive" h={620} position="70% 60%" title="Weddings" text="Ceremony, reception, and the forty small things between them." to="/plan/new?type=wedding" label="Glass candle holders hanging beside gilt chairs" />
+        <Tall look="kids" h={460} position="50% 40%" title="Kids’ parties" text="The bounce house, the cake, and someone to take it all down." to="/plan/new?type=kids" label="A child in a hoodie looking into an inflatable castle" />
+        <Tall look="birthday" h={540} position="72% 60%" title="Milestones" text="Light-up numbers, balloons, and a room that fits everyone." to="/plan/new?type=birthday" label="Light-up number 50 beside blue and gold balloons" />
+      </>, { flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'stretch', gap: wide ? 32 : 56, paddingVertical: wide ? 128 : 72 })}
+
+      <View style={{ backgroundColor: c.cream, flexDirection: wide ? 'row' : 'column', alignItems: 'center' }}>
+        <Photo src="/demo/chair-cut.png" label="White folding chair" style={{ width: wide ? '50%' : '100%', height: wide ? 720 : 420 }} />
+        <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', gap: 28, paddingHorizontal: pad, paddingBottom: wide ? 72 : 64, paddingTop: wide ? 72 : 8, paddingRight: wide ? w * 0.07 : pad }}>
+          <T v="hero" level={2}>120 chairs, set before anyone arrives</T>
+          <T style={{ fontSize: 19, lineHeight: 30, maxWidth: 520 }}>Pick the day, the drop-off and the pickup. Pay once. A driver brings it all, sends you a photo when it’s in place, and collects it when you said.</T>
+          <Btn kind="navy" to="/rentals">Browse rentals</Btn>
+        </View>
       </View>
 
-      <Wrap style={{ paddingTop: 72, gap: 28 }}>
-        <T v="h1" level={2}>Who do you need?</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 48 }}>{CATEGORIES.map((x) => (
-          <Go key={x.id} to={`/find?category=${x.id}`} style={{ width: wide ? '30.500%' : '100%', borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 18, gap: 2 }}><T v="h2" level={3}>{x.label}</T><T color={c.soft}>{x.who}</T></Go>))}</View>
-      </Wrap>
+      <Stage style={{ paddingVertical: wide ? 112 : 64 }}>{wrap(<>
+        <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'flex-start', justifyContent: 'space-between', gap: 24 }}><T v="hero" level={2} color={c.white} style={{ maxWidth: wide ? 440 : undefined }}>Everyone works from your timeline</T><Big size={Math.min(480, wide ? w * 0.31 : w * 0.47)}>8:42</Big></View>
+        <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 32 : 40, marginTop: wide ? 56 : 28 }}>
+          <Part who="You" title="Your chairs arrive." text="The next stop is yours. Nothing you need to do." to="/plan" />
+          <Part who="Your vendor" title="120 chairs, out." text="Back in the shop that night, ready for the next party." to="/business" />
+          <Part who="Your driver" title="The venue, back gate." text="Gate code, load list and who to call, on one screen." to="/driver" />
+        </View></>)}</Stage>
 
-      {biz.data && biz.data.businesses.length > 0 && <Wrap style={{ paddingTop: 72, gap: 28 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><T v="h1" level={2}>Open near Frisco</T><Btn small kind="line" to="/find">See everyone</Btn></View>
-        <Grid min={270}>{biz.data.businesses.slice(0, wide ? 4 : 3).map((b) => <BizCard key={b.id} b={b} />)}</Grid>
-      </Wrap>}
+      <View style={{ backgroundColor: c.navy }}>
+        <Photo look={LOOK.holiday} label="Light-up letters on a lawn at night" position="50% 62%" style={{ height: wide ? Math.min(640, w * 0.4) : 300 }} />
+        {wrap(([['Invitations to banners, printed and at your door', 'Open the print shop', '/print'], [`Fill your Saturdays with bookings that fit`, 'List your business', '/business'], ['Clear runs, with the pay shown before you take one', 'Drive with Venue 44', '/driver']] as const).map(([t, b, to], i) => <View key={to} style={{ flex: wide ? 1 : undefined, gap: 32, justifyContent: 'space-between', alignItems: 'flex-start' }}><T v="h1" level={2} color={c.cream} style={wide ? { fontSize: 50, lineHeight: 60, maxWidth: 400 } : undefined}>{t}</T><Btn kind={i === 0 ? 'tan' : 'cream'} to={to}>{b}</Btn></View>), { flexDirection: wide ? 'row' : 'column', gap: wide ? 64 : 64, paddingTop: wide ? 88 : 56, paddingBottom: 8 })}
+      </View>
+      <View style={{ height: 120, marginBottom: -120, backgroundColor: c.navy }} />
 
-      <View style={{ marginTop: 84, backgroundColor: c.indigo }}><Wrap style={{ flexDirection: wide ? 'row' : 'column-reverse', gap: wide ? 64 : 32, alignItems: wide ? 'flex-end' : 'stretch', paddingTop: 56 }}>
-        <Photo rise src="/demo/numbers.jpg" shape="arch" style={{ height: wide ? 440 : 320, flex: wide ? 1 : undefined }} />
-        <View style={{ flex: wide ? 1 : undefined, gap: 18, paddingBottom: wide ? 72 : 0 }}><T v="h1" level={2} color={c.cream}>Rent it for the day you need it</T><T color={c.white}>Choose your dates and see what’s left. Pay once, even when the chairs and the bounce house come from different shops. If a business can’t make it, you get that money back.</T><Btn to="/rentals">See rentals</Btn></View>
-      </Wrap></View>
-      {items.data && items.data.items.length > 0 && <Wrap style={{ paddingTop: 48 }}><Grid min={wide ? 200 : 150} gap={20}>{items.data.items.slice(0, wide ? 5 : 4).map((i) => <ItemCard key={i.id} i={i} />)}</Grid></Wrap>}
-
-      <Wrap style={{ paddingTop: 84, flexDirection: wide ? 'row' : 'column', gap: wide ? 64 : 28, alignItems: wide ? 'center' : 'stretch' }}>
-        <View style={{ flex: wide ? 1 : undefined, gap: 18 }}><T v="h1" level={2}>Print the invitations, the signs and the stickers</T><T color={c.soft}>Upload a design, or tell Wild Monkey what you have in mind and approve it before anything prints.</T><Btn to="/print" kind="navy">Open the print shop</Btn></View>
-        <View style={{ flex: wide ? 1.3 : undefined, flexDirection: 'row', gap: 16 }}><View style={{ flex: 1 }}><Piece shape="card" ratio={0.72} name="invitations" size={wide ? 230 : 150} /></View><View style={{ flex: 1 }}><Piece shape="sign" ratio={0.67} name="welcome-signs" size={wide ? 230 : 150} /></View></View>
-      </Wrap>
-
-      <Wrap style={{ paddingTop: 84 }}><View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingTop: 48, flexDirection: wide ? 'row' : 'column', justifyContent: 'space-between', alignItems: wide ? 'center' : 'flex-start', gap: 24 }}><View style={{ gap: 8, flexShrink: 1 }}><T v="h2">Run an event business?</T><T color={c.soft}>List it free. Only requests that match your dates, distance and prices reach you.</T></View><Btn kind="line" to="/business">List your business</Btn></View></Wrap>
+      <Sheet open={edit === 'type'} onClose={close} title="What are you planning?"><Chips value={type} onChange={(t) => { setType(t); setGuests(String(eventType(t).guests)); close(); }} options={EVENT_TYPES.map((e) => ({ id: e.id, label: e.label }))} /></Sheet>
+      <Sheet open={edit === 'guests'} onClose={close} title="How many guests?"><Field label="Guests" autoFocus inputMode="numeric" maxLength={4} value={guests} onChangeText={(t) => setGuests(t.replace(/\D/g, ''))} onSubmitEditing={close} /><Btn disabled={!Number(guests)} onPress={close}>Done</Btn></Sheet>
+      <Sheet open={edit === 'date'} onClose={close} title="When is it?"><Calendar value={date} min={addDays(todayCentral(), 1)} onPick={(d) => { setDate(d); close(); }} /></Sheet>
+      <Sheet open={edit === 'zip'} onClose={close} title="Where is it?"><Field label="ZIP" autoFocus inputMode="numeric" maxLength={5} value={zip} onChangeText={(t) => setZip(t.replace(/\D/g, ''))} onSubmitEditing={() => city && close()} hint={city ? `${city}, Texas` : zip.length === 5 ? 'We only cover North Texas for now. Try a ZIP near Frisco.' : undefined} /><Btn disabled={!city} onPress={close}>Done</Btn></Sheet>
     </Page>
   );
 }

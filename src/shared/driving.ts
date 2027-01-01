@@ -40,3 +40,9 @@ export function checkDriver(d: DriverFacts, today: string, test: boolean): Signu
     { kind: 'insurance', result: papers && current && d.docsVerified ? 'pass' : test ? 'skip' : 'flag', detail: !papers ? (test ? 'Test mode: license and insurance are not checked yet' : 'Upload your driver’s license and vehicle insurance') : !current ? 'Your vehicle insurance has expired or has no end date' : d.docsVerified ? 'License and vehicle insurance checked' : 'Papers received. A person checks them before your first run.' },
   ];
 }
+
+/** "120 white folding chairs", "1 photo booth", "12 six-foot tables, brick pattern". */
+export function counted(l: { name: string; quantity: number }) {
+  const [head, ...rest] = l.name.split(','), low = /^[A-Z][a-z]/.test(head) ? head[0].toLowerCase() + head.slice(1) : head;
+  return `${l.quantity} ${low}${l.quantity > 1 && /[a-rt-z]$/i.test(low) ? (/(ch|sh|x)$/.test(low) ? 'es' : 's') : ''}${rest.length ? `,${rest.join(',')}` : ''}`;
+}

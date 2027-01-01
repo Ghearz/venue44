@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import { arch, c } from '../../brand/theme';
+import { c } from '../../brand/theme';
 import { api, useAction } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import type { SignupCheck } from '../../shared/rules';
@@ -17,7 +17,7 @@ export default function Join() {
   if (!user) return <Page><Wrap><Empty title="First, sign in" text="Your listing belongs to your account, so start there."><Btn to="/sign-in?next=/business/join">Sign in or join</Btn></Empty></Wrap></Page>;
   if (res) { const good = res.checks.filter((x) => x.result !== 'flag').length / res.checks.length; return (
     <Page key="result"><Wrap style={{ paddingTop: 48, flexDirection: wide ? 'row' : 'column', gap: 48, alignItems: wide ? 'flex-end' : 'stretch' }}>
-      <View accessible accessibilityLabel={`${Math.round(good * 100)} percent of checks passed`} style={[arch, { width: 220, height: 300, backgroundColor: c.mist, overflow: 'hidden', justifyContent: 'flex-end', alignSelf: wide ? undefined : 'center' }]}><Animated.View style={[{ height: `${good * 100}%`, backgroundColor: res.status === 'live' ? c.tan : c.cream }, still ? {} : { animationName: { from: { height: '0%' }, to: { height: `${good * 100}%` } }, animationDuration: '1100ms', animationTimingFunction: 'ease-out' }]} /><View style={{ position: 'absolute', left: 0, right: 0, bottom: 90 }}><T v="hero" center>44</T></View></View>
+      <View accessible accessibilityLabel={`${Math.round(good * 100)} percent of checks passed`} style={[{ borderTopLeftRadius: 110, borderTopRightRadius: 110 }, { width: 220, height: 300, backgroundColor: c.mist, overflow: 'hidden', justifyContent: 'flex-end', alignSelf: wide ? undefined : 'center' }]}><Animated.View style={[{ height: `${good * 100}%`, backgroundColor: res.status === 'live' ? c.tan : c.cream }, still ? {} : { animationName: { from: { height: '0%' }, to: { height: `${good * 100}%` } }, animationDuration: '1100ms', animationTimingFunction: 'ease-out' }]} /><View style={{ position: 'absolute', left: 0, right: 0, bottom: 90 }}><T v="hero" center>44</T></View></View>
       <View style={{ flex: wide ? 1 : undefined, gap: 16 }}><T v="h1">{SAY[res.status][0]}</T><T>{SAY[res.status][1]}</T>{res.checks.map((x) => <Check key={x.kind} ok={x.result !== 'flag'}>{x.detail}</Check>)}<Row><Btn to="/business/dashboard">Open my dashboard</Btn>{res.status === 'live' && <Btn kind="line" to={`/b/${res.slug}`}>See my page</Btn>}</Row></View>
     </Wrap></Page>); }
   if (business) return <Page><Wrap><Empty title={`${business.name} is already here`}><Btn to="/business/dashboard">Open my dashboard</Btn></Empty></Wrap></Page>;
@@ -30,7 +30,7 @@ export default function Join() {
   return (
     <Page key={step}><Wrap narrow style={{ paddingTop: 40, gap: 24 }}>
       <View style={{ gap: 6 }}><T color={c.soft}>Step {step + 1} of 4</T><T v="h1">{steps[step]}</T></View>
-      <View aria-hidden style={{ flexDirection: 'row', gap: 6 }}>{steps.map((_, i) => <View key={i} style={[arch, { flex: 1, height: 18, backgroundColor: i <= step ? c.tan : c.line }]} />)}</View>
+      <View aria-hidden style={{ flexDirection: 'row', gap: 6 }}>{steps.map((_, i) => <View key={i} style={{ flex: 1, height: 4, backgroundColor: i <= step ? c.navy : c.line }} />)}</View>
       {step === 0 ? <Basics d={d} set={set} /> : step === 1 ? <Fit d={d} set={set} /> : step === 2 ? <Photos d={d} set={set} tier="listed" /> : <Papers d={d} set={set} />}
       {err || a.error ? <Notice tone="bad">{err || a.error}</Notice> : null}
       <Row><Btn busy={a.busy} onPress={next}>{step === 3 ? 'List my business' : 'Next'}</Btn>{step > 0 && <Btn kind="quiet" onPress={() => setStep(step - 1)}>Back</Btn>}</Row>

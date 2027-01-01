@@ -9,6 +9,7 @@ import init from '../server/migrations/0000_init.sql';
 import lock from '../server/migrations/0001_lock_public_api.sql';
 import drivers from '../server/migrations/0002_drivers.sql';
 import * as s from '../server/schema';
+import { addDays, todayCentral } from '../src/shared/rules';
 import { seedDemo, seedPrint, seedRuns } from '../server/seed';
 
 const w = window as any, note = document.getElementById('note')!;
@@ -42,6 +43,21 @@ async function main() {
     config: { url: 'https://venue44.com', testPayments: true, showCodes: true, secureCookies: false, adminEmails: ['staff@example.com'], reviewLogin: null, jobSecret: '', insuranceUrl: '' } };
   const api = createApp(deps), files = new Map<string, string>();
   let token = '';
+  /* One wedding, so each side opens with something in it: a host, their shop, and the driver on the way. */
+  const story = async () => {
+    const ask = async (as: string, url: string, body?: unknown) => { const r = await api.request('/api' + url, { method: body ? 'POST' : 'GET', headers: { 'x-venue44': 'native', 'content-type': 'application/json', authorization: `Bearer ${as}` }, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw new Error(`${url} ${r.status} ${await r.text()}`); return r.json(); };
+    const enter = async (email: string, name: string) => { const { code } = await ask('', '/auth/code', { email }); return (await ask('', '/auth/verify', { email, code, name })).token as string; };
+    const host = await enter('host@example.com', 'Nina Reyes'), shop = await enter('owner@example.com', 'Sam Owner'), driver = await enter('driver@example.com', 'Marcus Webb');
+    const today = todayCentral(), date = addDays(today, 7 + ((6 - new Date(today + 'T12:00:00Z').getUTCDay() + 7) % 7));
+    const e = await ask(host, '/events', { type: 'wedding', title: 'Nina and Theo', date, guests: 120, zip: '75034', budgetCents: 1200000 });
+    const elm = await ask(host, '/businesses/elm-lane-rentals'), item = (n: string) => elm.items.find((i: any) => i.name.startsWith(n)).id;
+    await ask(host, '/orders', { cart: { window: { date, time: '10:00', endDate: date, endTime: '22:00' }, rentals: [{ itemId: item('White'), quantity: 100 }], how: { [elm.business?.id ?? elm.id]: 'delivery' }, prints: [] }, address: '4400 Preston Road', zip: '75034', phone: '4695550144', eventId: e.id });
+    const k = (await ask(shop, '/business/bookings')).bookings.find((b: any) => b.status === 'requested');
+    await ask(shop, `/business/bookings/${k.id}`, { action: 'accept' }); await ask(shop, `/business/bookings/${k.id}/runs`, { legs: ['out', 'back'], payCents: 6500, vehicle: 'van', crew: 1, note: 'Use the service road. Ceremony chairs face the oak.' });
+    await ask(driver, '/driver', { kind: 'solo', company: '', name: 'Marcus Webb', phone: '4695550133', zip: '75034', radiusMiles: 30, vehicle: 'van', crew: 1 });
+    const run = (await ask(driver, '/driver/runs')).open.find((r: any) => r.payCents === 6500 && r.leg === 'out'); await ask(driver, `/driver/runs/${run.id}/take`, {});
+  };
+  await story().catch((e) => console.error('sample story', e));
   w.fetch = async (input: any, o: RequestInit = {}) => {
     const url = typeof input === 'string' ? input : input.url ?? String(input);
     if (!url.startsWith('/api/')) return real(input, o);

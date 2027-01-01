@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { LOOK } from '../brand/look';
 import { c } from '../brand/theme';
 import { api, setToken, useAction } from '../lib/api';
 import { go } from '../lib/nav';
@@ -26,7 +27,7 @@ export default function SignIn() {
             <Field label="Six-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChangeText={setCode} onSubmitEditing={verify} />
             {a.error ? <Notice tone="bad">{a.error}</Notice> : null}<Btn busy={a.busy} disabled={code.length < 6} onPress={verify}>Sign in</Btn><Btn kind="quiet" small onPress={() => { setSent(false); setCode(''); a.setError(''); }}>Use another email or get a new code</Btn></>}
       </View>
-      {wide && <Photo src="/demo/garden.jpg" shape="arch" style={{ flex: 1, height: 560 }} />}
+      {wide && <Photo look={LOOK.votive} position="70% 60%" style={{ flex: 1, height: 680 }} />}
     </Wrap></Page>
   );
 }

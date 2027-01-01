@@ -1,6 +1,6 @@
 # Venue 44
 
-Event spaces, rentals, vendors and printing for Frisco and North Texas. One codebase makes the website, the iPhone app and the Android app.
+Event spaces, rentals, vendors, delivery drivers and printing for Frisco and North Texas. One app with three sides: customers, vendors and drivers. One codebase makes the website, the iPhone app and the Android app.
 
 ## Put the website online (Hostinger)
 
@@ -36,8 +36,8 @@ Tables are created on the first start. `https://venue44.com/api/health` answers 
 2. **Stripe.** Turn on Connect. Create a restricted key that can write Checkout Sessions, Prices, Products, Subscriptions, Customer portal, Refunds, Transfers, Connected accounts and Account links, and read PaymentIntents. Add a webhook to `https://venue44.com/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `charge.dispute.created`. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Plan prices are created in Stripe the first time someone subscribes. Try everything in a Stripe sandbox first.
 3. **Print prices.** Sign in as staff, open `/admin`, and set each price from your 4over cost. Products are off until you switch them on. Orders wait in the staff page for someone to place with 4over.
 4. **Samples.** Turn `DEMO_MODE` off and set `REMOVE_SAMPLES=1` for one start.
-5. **Checks by a person.** Flagged sign-ups, insurance certificates, bounce house papers, reports and print jobs all wait in `/admin`.
-6. **Lawyer and accountant.** The terms and privacy pages are drafts. Sales tax is added at 8.25% to rentals, delivery and printing: have an accountant confirm that, and who files it.
+5. **Checks by a person.** Flagged sign-ups, insurance certificates, bounce house papers, driver licenses and insurance, reports and print jobs all wait in `/admin`.
+6. **Lawyer and accountant.** The terms and privacy pages are drafts. Ask the lawyer how drivers should be classed and insured: the app assumes they are independent people or companies. Sales tax is added at 8.25% to rentals, delivery and printing: have an accountant confirm that, and who files it.
 
 ## Phone apps
 
@@ -57,5 +57,7 @@ npm run typecheck
 - `src/shared` rules that the app and server both use: categories, plans, fees, fit checks
 - `server` the API, payments, jobs and search-engine pages
 - After changing `server/schema.ts`, run `npm run db:generate`
+
+The moving sequin background is `src/ui/shimmer.web.tsx` on the web and three stills of the same cloth that fade into each other in the phone apps (`src/ui/shimmer.tsx`). `node scripts/shimmer.mjs assets/look` redraws the stills.
 
 The title font is Antonio, standing in for Milleniapolis until its licence is confirmed. Swap it in `src/brand/theme.ts` and `src/app/_layout.tsx`.
