@@ -4,7 +4,7 @@ import { createContext, useContext, useState, type ComponentProps, type ReactNod
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { c, font, MAX, web, WIDE } from '../brand/theme';
+import { GLIMMER, c, font, MAX, web, WIDE } from '../brand/theme';
 import { mediaSource, type ApiError } from '../lib/api';
 import { go } from '../lib/nav';
 import { Footer } from './shell';
@@ -20,7 +20,7 @@ const OnCloth = createContext(false);
 /* ---------- Text ---------- */
 const sizes = { mega: [176, 184, font.title], hero: [92, 98, font.title], h1: [64, 72, font.title], h2: [36, 44, font.title], h3: [18, 25, font.bold], body: [16, 25, font.body], strong: [16, 25, font.bold], small: [14, 21, font.body] } as const;
 /** Keeps small light text clear of the glints behind it. Invisible on plain navy. */
-export const SHADE = web ? ({ textShadow: '0 0 3px #1b2438, 0 0 8px #1b2438, 0 0 16px #1b2438' } as object) : { textShadowColor: '#1b2438', textShadowRadius: 8 };
+export const SHADE = !GLIMMER ? {} : web ? ({ textShadow: '0 0 3px #1b2438, 0 0 8px #1b2438, 0 0 16px #1b2438' } as object) : { textShadowColor: '#1b2438', textShadowRadius: 8 };
 const EVEN = web ? ({ textWrap: 'balance' } as object) : {};
 export function T({ v = 'body', color = c.navy, center, style, children, level, ...rest }: TextProps & { v?: keyof typeof sizes; color?: string; center?: boolean; level?: 1 | 2 | 3 }) {
   const wide = useWide(), [size, line, family] = sizes[v], k = wide ? 1 : v === 'mega' ? 0.9 : v === 'hero' ? 0.62 : v === 'h1' ? 0.74 : v === 'h2' ? 0.86 : 1;
@@ -77,7 +77,7 @@ export function Page({ children, footer = true, bar, dark }: { children: ReactNo
   );
 }
 /** The sequin cloth, with room for a title on it. */
-export const Stage = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ backgroundColor: c.navy, overflow: 'hidden' }, style]}><Shimmer /><OnCloth.Provider value>{children}</OnCloth.Provider></View>;
+export const Stage = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ backgroundColor: c.navy, overflow: 'hidden' }, style]}>{GLIMMER && <Shimmer />}<OnCloth.Provider value={GLIMMER}>{children}</OnCloth.Provider></View>;
 export function Head({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   const wide = useWide();
   return <Stage style={{ marginBottom: wide ? 64 : 40 }}><Wrap style={{ paddingTop: wide ? 88 : 48, paddingBottom: wide ? 64 : 36, gap: 18 }}><T v="hero" color={c.cream}>{title}</T>{text ? <T color={c.white} style={{ maxWidth: 560, fontSize: 18, lineHeight: 28 }}>{text}</T> : null}{children ? <View style={{ gap: 22, marginTop: wide ? 20 : 8 }}>{children}</View> : null}</Wrap></Stage>;

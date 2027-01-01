@@ -58,6 +58,6 @@ npm run typecheck
 - `server` the API, payments, jobs and search-engine pages
 - After changing `server/schema.ts`, run `npm run db:generate`
 
-The moving sequin background is `src/ui/shimmer.web.tsx` on the web and three stills of the same cloth that fade into each other in the phone apps (`src/ui/shimmer.tsx`). `node scripts/shimmer.mjs assets/look` redraws the stills.
+The moving sequin background is switched off (`GLIMMER` in `src/brand/theme.ts`). Its code is `src/ui/shimmer.web.tsx` on the web and three stills of the same cloth that fade into each other in the phone apps (`src/ui/shimmer.tsx`). `node scripts/shimmer.mjs assets/look` redraws the stills.
 
 The title font is Antonio, standing in for Milleniapolis until its licence is confirmed. Swap it in `src/brand/theme.ts` and `src/app/_layout.tsx`.

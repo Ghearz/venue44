@@ -7,6 +7,8 @@ export const c = {
 };
 /** The brand's title font is Milleniapolis. Its licence is not confirmed, so Antonio stands in. Change it here only. */
 export const font = { title: 'Antonio_600SemiBold', body: 'Inter_400Regular', medium: 'Inter_500Medium', bold: 'Inter_600SemiBold' };
+/** The moving sequin background. Off for now: set to true to bring it back on all three sides. */
+export const GLIMMER: boolean = false;
 export const MAX = 1472;
 export const WIDE = 900;
 export const web = Platform.OS === 'web';
