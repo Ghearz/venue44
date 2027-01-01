@@ -31,19 +31,24 @@ export function authRoutes(deps: Deps) {
   const { db, config } = deps;
   const app = new Hono<Env>();
   const perEmail = limiter(5, 15 * 60_000), perIp = limiter(30, 15 * 60_000), tries = limiter(40, 15 * 60_000);
+  // Free email plans send about 100 a day. Codes may use most of that, never all of it, so receipts and staff alerts still go out.
+  const DAY = 24 * 3_600_000, dailyCodes = Number(process.env.CODE_DAILY_LIMIT || 70), perIpDay = limiter(10, DAY), perEmailDay = limiter(8, DAY), allDay = limiter(dailyCodes, DAY);
   const ip = (c: Context) => c.req.header('x-forwarded-for')?.split(',')[0].trim() || 'local';
   const email = z.string().trim().toLowerCase().pipe(z.email('Enter a full email address'));
 
   app.post('/code', async (c) => {
     const body = z.object({ email }).parse(await c.req.json());
     if (!perEmail(body.email) || !perIp(ip(c))) fail(429, 'Too many codes requested. Wait 15 minutes and try again.');
+    const staff = config.adminEmails.includes(body.email);
+    if (!staff && (!perIpDay(ip(c)) || !perEmailDay(body.email))) fail(429, 'That’s a lot of codes for one day. Try again tomorrow, or tell us about your event at venue44.com/start, no sign-in needed.');
+    if (!staff && !config.showCodes && !allDay('all')) fail(503, 'We’ve sent as many sign-in emails as we can today. Try again tomorrow, or tell us about your event at venue44.com/start, no sign-in needed.');
     const code = sixDigits();
     await db.insert(s.loginCodes).values({ email: body.email, codeHash: await sha256(body.email + code), expiresAt: hoursFromNow(0.25) });
     // Staff codes are never shown on screen, not even in demo mode.
     if (config.showCodes && !config.adminEmails.includes(body.email)) return c.json({ sent: true, code });
     if (body.email !== config.reviewLogin?.email) {
       try { await deps.mail(body.email, `${code} is your Venue 44 code`, `Your sign-in code is ${code}. It works for 15 minutes.\n\nIf you did not ask for it, you can ignore this email.`); }
-      catch (e) { console.error('sign-in email failed', e); fail(503, 'We could not send the email. Try again in a few minutes.'); }
+      catch (e) { console.error('sign-in email failed', e); fail(503, 'We could not send the email. Try again later, or tell us about your event at venue44.com/start, no sign-in needed.'); }
     }
     return c.json({ sent: true });
   });

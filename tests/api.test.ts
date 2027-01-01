@@ -368,3 +368,19 @@ describe('sign-up receipts', () => {
     expect(mail.map((m) => m.to)).toContain('staff@venue44.test');
   });
 });
+
+describe('email allowance', () => {
+  it('stops one address from asking for codes all day', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 9; i++) statuses.push((await call('/auth/code', { body: { email: 'greedy@x.test' }, headers: { 'x-forwarded-for': `10.0.${Math.floor(i / 4)}.${i}` } })).status);
+    expect(statuses.filter((x) => x === 429).length).toBeGreaterThan(0);
+  });
+  it('still saves an event request when the email cannot be sent', async () => {
+    const real = deps.mail; deps.mail = async () => { throw new Error('daily limit'); };
+    try {
+      const r = await call('/intake', { body: { name: 'No Mail', email: 'nomail@x.test', eventType: 'other', zip: '75034', consent: true } });
+      expect(r.status).toBe(201);
+      expect(await db.select().from(s.inquiries).where(eq(s.inquiries.email, 'nomail@x.test'))).toHaveLength(1);
+    } finally { deps.mail = real; }
+  });
+});
