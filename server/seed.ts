@@ -66,7 +66,14 @@ const BUSINESSES: B[] = [
 ];
 export async function seedDemo(db: DB) {
   const [has] = await db.select({ id: s.businesses.id }).from(s.businesses).where(eq(s.businesses.isSample, true)).limit(1);
-  if (has) return;
+  if (has) { // A site first filled by an earlier version gets the newer sample photos.
+    const mine = sql`(select id from businesses where is_sample)`;
+    for (const n of ['chair', 'table', 'booth']) {
+      await db.execute(sql`update items set photo = ${`/demo/${n}-cut.png`} where photo = ${`/demo/${n}.jpg`} and business_id in ${mine}`);
+      await db.execute(sql`update businesses set photos = replace(photos::text, ${`/demo/${n}.jpg`}, ${`/demo/${n}-cut.png`})::jsonb where is_sample and photos::text like ${`%/demo/${n}.jpg%`}`);
+    }
+    return;
+  }
   for (const { said = [], stock = [], ...b } of BUSINESSES) {
     const [row] = await db.insert(s.businesses).values({ ...b, phone: '', isSample: true, status: 'live', approvedAt: new Date().toISOString() }).returning();
     if (stock.length) await db.insert(s.items).values(stock.map(([name, category, priceCents, unit, quantity, photo, description]) => ({ businessId: row.id, name, category, priceCents, unit, quantity, description, photo: `/demo/${photo.includes(".") ? photo : `${photo}.jpg`}` })));
