@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Venue 44",
+    "slug": "venue44",
+    "version": "1.0.0",
+    "scheme": "venue44",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.venue44.app",
+      "supportsTablet": true,
+      "associatedDomains": ["applinks:venue44.com"],
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyAccessedAPITypes": [
+          { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPITypeReasons": ["CA92.1"] }
+        ]
+      }
+    },
+    "android": {
+      "package": "com.venue44.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#202940" },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.CAMERA"]
+    },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-web-browser",
+      ["expo-splash-screen", { "image": "./assets/logo-dark-bg.png", "imageWidth": 220, "backgroundColor": "#202940" }],
+      ["expo-image-picker", { "photosPermission": "Venue 44 uses the photos you choose for your business page, your items and your print designs.", "cameraPermission": false, "microphonePermission": false }]
+    ]
+  }
+}

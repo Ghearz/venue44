@@ -1,0 +1,40 @@
+import { useState, type ReactNode } from 'react';
+import { Linking, View } from 'react-native';
+import { c } from '../brand/theme';
+import { api, BASE, useAction, useApi } from '../lib/api';
+import { categoryLabel } from '../shared/catalog';
+import { money } from '../shared/rules';
+import { Btn, cents, Check, Chips, dollars, Field, Go, Line, Loading, Notice, Page, Pair, Problem, Row, T, Tag, Toggle, Wrap } from '../ui/kit';
+import { Upload } from '../ui/upload';
+
+type Biz = { id: string; slug: string; name: string; category: string; city: string; phone: string; email: string | null; status: string; permitNo: string; insuranceDoc: string | null; insuranceExpires: string | null; insuranceVerified: boolean; needsRides: boolean; flags: string[] };
+type Job = { id: string; number: number; name: string; optionLabel: string; design: string; brief: string; status: string; artwork: string | null; address: string; email: string | null };
+type Prod = { id: string; name: string; section: string; active: boolean; options: { id: string; label: string; priceCents: number; sku?: string }[] };
+type Data = { counts: { live: number; waitlist: number; paid: number; orders: number; cents: number }; businesses: Biz[]; reports: { id: string; kind: string; targetId: string; reason: string }[]; prints: Job[]; catalog: Prod[] };
+const file = (p: string) => void Linking.openURL(BASE + p);
+function PrintJob({ j, run }: { j: Job; run: (p: string, b: object) => void }) {
+  const [track, setTrack] = useState('');
+  return <View style={{ gap: 10 }}><Line /><Row style={{ justifyContent: 'space-between' }}><T v="h3">{j.name}, {j.optionLabel}</T><Tag>{{ file_check: 'Check the file', designing: 'Needs a design', proof: 'With the customer', printing: 'Order and ship' }[j.status] ?? j.status}</Tag></Row><T>Order {j.number}. Ship to {j.address}. {j.email}</T>{j.brief ? <T style={{ backgroundColor: c.mist, padding: 14 }}>{j.brief}</T> : null}
+    <Row>{j.artwork && <Btn small kind="line" onPress={() => file(j.artwork!)}>Open their file</Btn>}{['designing', 'file_check'].includes(j.status) && <Upload isPrivate label="Send a proof" kind="tan" onDone={(f) => run(`prints/${j.id}`, { status: 'proof', proofId: f.id })} />}{j.status === 'file_check' && <Btn small onPress={() => run(`prints/${j.id}`, { status: 'printing' })}>File is good, print it</Btn>}</Row>
+    {j.status === 'printing' && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-end' }}><Field label="Tracking number" value={track} onChangeText={setTrack} style={{ flex: 1 }} /><Btn small onPress={() => run(`prints/${j.id}`, { status: 'shipped', tracking: track })}>Mark as shipped</Btn></View>}</View>;
+}
+function Product({ p, save }: { p: Prod; save: (b: object) => void }) {
+  const [d, setD] = useState(p);
+  return <View style={{ gap: 12 }}><Line /><T v="h3">{p.name}</T><Row style={{ alignItems: 'flex-end' }}>{d.options.map((o, i) => <Field key={o.id} label={o.label} prefix="$" inputMode="decimal" defaultValue={dollars(o.priceCents)} onChangeText={(t) => setD({ ...d, options: d.options.map((x, k) => (k === i ? { ...x, priceCents: cents(t) } : x)) })} style={{ width: 150 }} />)}</Row><Row><Toggle label="On sale" on={d.active} onChange={(active) => setD({ ...d, active })} /><Btn small kind="line" onPress={() => save({ active: d.active, options: d.options })}>Save</Btn></Row></View>;
+}
+export default function Admin() {
+  const { data: d, error, reload } = useApi<Data>('/admin'), a = useAction(), [tab, setTab] = useState('businesses');
+  if (error && !d) return <Page><Problem error={error} retry={reload} /></Page>;
+  if (!d) return <Page footer={false}><Loading tall /></Page>;
+  const run = (path: string, body: object, method = 'POST') => void a.run(() => api(`/admin/${path}`, { method, body })).then((r) => r && reload());
+  const list = (items: ReactNode[], none: string) => (items.length ? items : <T color={c.soft}>{none}</T>);
+  return <Page footer={false}><Wrap narrow style={{ paddingTop: 40, gap: 24 }}><T v="h1">Venue 44 staff</T>
+    <View style={{ gap: 8 }}><Pair label="Live businesses" value={String(d.counts.live)} /><Pair label="On a paid plan" value={String(d.counts.paid)} /><Pair label="On the waiting list" value={String(d.counts.waitlist)} /><Pair label="Paid orders" value={`${d.counts.orders}, ${money(d.counts.cents)}`} /></View>
+    <Chips value={tab} onChange={setTab} options={[{ id: 'businesses', label: `Businesses (${d.businesses.length})` }, { id: 'reports', label: `Reports (${d.reports.length})` }, { id: 'prints', label: `Print jobs (${d.prints.length})` }, { id: 'catalog', label: 'Print prices' }]} />{a.error ? <Notice tone="bad">{a.error}</Notice> : null}
+    {tab === 'businesses' && list(d.businesses.map((b) => <View key={b.id} style={{ gap: 10 }}><Line /><Row style={{ justifyContent: 'space-between' }}><Go to={`/b/${b.slug}`}><T v="h3">{b.name}</T></Go><Tag tone={b.status === 'live' ? 'good' : 'tan'}>{b.status === 'live' ? 'Live' : 'Waiting'}</Tag></Row><T>{categoryLabel(b.category)}, {b.city}. {b.email} {b.phone}</T>{b.permitNo ? <T>Taxpayer number {b.permitNo}</T> : null}{b.flags.map((f) => <Check key={f} ok={false}>{f}</Check>)}
+      <Row>{b.status === 'review' && <Btn small busy={a.busy} onPress={() => run(`businesses/${b.id}`, { action: 'approve' })}>Approve</Btn>}{b.insuranceDoc && <Btn small kind="line" onPress={() => file(b.insuranceDoc!)}>Open certificate</Btn>}{b.insuranceDoc && !b.insuranceVerified && <Btn small kind="line" onPress={() => run(`businesses/${b.id}`, { action: 'verify_insurance' })}>{`Insurance is good until ${b.insuranceExpires ?? '?'}`}</Btn>}{b.needsRides && <Btn small kind="line" onPress={() => run(`businesses/${b.id}`, { action: 'verify_rides' })}>Ride papers are good</Btn>}<Btn small kind="danger" onPress={() => run(`businesses/${b.id}`, { action: 'suspend' })}>Take down</Btn></Row></View>), 'Nothing to check.')}
+    {tab === 'reports' && list(d.reports.map((r) => <View key={r.id} style={{ gap: 10 }}><Line /><T v="h3">{r.kind === 'lead' ? 'Fake lead' : `Reported ${r.kind}`}</T><T>{r.reason}</T><Row><Btn small kind="danger" onPress={() => run(`reports/${r.id}`, { action: 'remove' })}>{r.kind === 'lead' ? 'Agree, give the lead back' : `Remove the ${r.kind}`}</Btn><Btn small kind="line" onPress={() => run(`reports/${r.id}`, { action: 'close' })}>Leave it up</Btn></Row></View>), 'No open reports.')}
+    {tab === 'prints' && list(d.prints.map((j) => <PrintJob key={j.id} j={j} run={run} />), 'No print jobs waiting.')}
+    {tab === 'catalog' && <><T color={c.soft}>Set your prices from your 4over cost, then switch each product on.</T>{d.catalog.map((p) => <Product key={p.id} p={p} save={(b) => run(`catalog/${p.id}`, b, 'PUT')} />)}</>}
+  </Wrap></Page>;
+}

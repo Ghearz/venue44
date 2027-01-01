@@ -1,0 +1,8 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "preview": { "distribution": "internal", "env": { "EXPO_PUBLIC_API_URL": "https://venue44.com" } },
+    "production": { "autoIncrement": true, "env": { "EXPO_PUBLIC_API_URL": "https://venue44.com" } }
+  },
+  "submit": { "production": {} }
+}

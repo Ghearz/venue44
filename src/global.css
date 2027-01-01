@@ -1,0 +1,19 @@
+html, body, #root { height: 100%; margin: 0; background: #fff; }
+body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+#root { display: flex; }
+:focus-visible { outline: 3px solid #DAAD83 !important; outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible { outline-color: #2F4A72 !important; }
+.seo { padding: 24px; font: 16px/1.6 system-ui, sans-serif; color: #202940; }
+
+/* Pages open through the arch from the logo letters. */
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: arch-open 520ms cubic-bezier(.22, .8, .24, 1); mix-blend-mode: normal; }
+@keyframes arch-open { from { clip-path: inset(88% 34% 0 34% round 50vw 50vw 0 0); } to { clip-path: inset(0 0 0 0 round 0 0 0 0); } }
+
+/* Arched photos grow to full height as they scroll in, where the browser supports it. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-rise] { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+    @keyframes rise { from { clip-path: inset(38% 0 0 0 round 999px 999px 0 0); } to { clip-path: inset(0 0 0 0 round 999px 999px 0 0); } }
+  }
+}
