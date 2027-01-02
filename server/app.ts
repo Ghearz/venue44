@@ -79,7 +79,7 @@ export function createApp(deps: Deps) {
   /* ---------- Account ---------- */
   app.get('/me', async (c) => {
     const u = c.get('user');
-    const meta = { testPayments: config.testPayments, paymentsOn: Boolean(deps.payments) || config.testPayments, insuranceUrl: config.insuranceUrl };
+    const meta = { testPayments: config.testPayments, paymentsOn: Boolean(deps.payments) || config.testPayments, insuranceUrl: config.insuranceUrl, merchOn: (await db.select({ id: s.merchProducts.id }).from(s.merchProducts).where(eq(s.merchProducts.active, true)).limit(1)).length > 0 };
     if (!u) return c.json({ user: null, business: null, driver: null, favorites: [], meta });
     const [b] = await db.select({ id: s.businesses.id, name: s.businesses.name, slug: s.businesses.slug, status: s.businesses.status }).from(s.businesses).where(eq(s.businesses.ownerId, u.id));
     const [d] = await db.select({ id: s.drivers.id, status: s.drivers.status }).from(s.drivers).where(eq(s.drivers.userId, u.id));

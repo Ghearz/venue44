@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, setToken } from './api';
 
 export type Person = { id: string; email: string; name: string; phone: string; admin: boolean };
-type Me = { user: Person | null; business: { id: string; name: string; slug: string; status: string } | null; driver: { id: string; status: string } | null; favorites: string[]; meta: { testPayments: boolean; paymentsOn: boolean; insuranceUrl: string } };
+type Me = { user: Person | null; business: { id: string; name: string; slug: string; status: string } | null; driver: { id: string; status: string } | null; favorites: string[]; meta: { testPayments: boolean; paymentsOn: boolean; insuranceUrl: string; merchOn?: boolean } };
 const empty: Me = { user: null, business: null, driver: null, favorites: [], meta: { testPayments: false, paymentsOn: true, insuranceUrl: '' } };
 const Ctx = createContext<Me & { ready: boolean; refresh: () => Promise<void>; signOut: () => Promise<void>; toggleFavorite: (id: string) => void }>(null as never);
 export const useSession = () => useContext(Ctx);

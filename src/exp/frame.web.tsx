@@ -140,7 +140,7 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
             <A to={user ? '/account' : '/sign-in'} className="btn iconbtn" label={user ? 'Your account' : 'Sign in'}><Icon k="person" size={18} /></A>
           </div>
         </header>
-        {wide ? <nav className="sub" aria-label="This side">{(SUB[role] ?? []).map(([to, label]) => <A key={to} to={to} current={path === to || (to !== '/' && path.startsWith(to + '/'))}>{label}{to === '/cart' && cart.count ? <b className="count">{cart.count}</b> : null}</A>)}</nav> : null}
+        {wide ? <nav className="sub" aria-label="This side">{(SUB[role] ?? []).filter(([to]) => to !== '/merch' || meta.merchOn).map(([to, label]) => <A key={to} to={to} current={path === to || (to !== '/' && path.startsWith(to + '/'))}>{label}{to === '/cart' && cart.count ? <b className="count">{cart.count}</b> : null}</A>)}</nav> : null}
         {wide ? null : <main>
           <div id="scene" ref={scene} aria-hidden="true" />
           <div id="lens" ref={lens} />
@@ -157,7 +157,7 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
 
 /** Each side's own pages, as a second row under the header on pages not yet rebuilt in the kit's look. */
 const SUB: Record<Role, [string, string][]> = {
-  Host: [['/plan', 'My plans'], ['/find', 'Find vendors'], ['/rentals', 'Rentals'], ['/print', 'Print'], ['/orders', 'Orders'], ['/inbox', 'Inbox'], ['/cart', 'Cart']],
+  Host: [['/plan', 'My plans'], ['/find', 'Find vendors'], ['/rentals', 'Rentals'], ['/print', 'Print'], ['/merch', 'Merch'], ['/orders', 'Orders'], ['/inbox', 'Inbox'], ['/cart', 'Cart']],
   Vendor: [['/business/dashboard', 'Desk'], ['/business/leads', 'Requests'], ['/business/bookings', 'Bookings'], ['/business/items', 'Inventory'], ['/business/profile', 'Profile'], ['/inbox', 'Inbox']],
   Driver: [['/driver', 'Runs'], ['/driver/pay', 'Pay'], ['/driver/profile', 'Profile']],
 };

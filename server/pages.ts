@@ -22,7 +22,10 @@ export function pages(db: DB, shell: string, url: string, demo: boolean) {
 
   app.get('/robots.txt', (c) => c.text(demo ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /api/\nSitemap: ${url}/sitemap.xml\n`));
   app.get('/sitemap.xml', async (c) => {
-    const paths = ['/', '/find', '/rentals', '/print', '/business', '/driver', ...CATEGORIES.map((x) => `/find?category=${x.id}`), ...(await live()).map((b) => `/b/${b.slug}`)];
+    // Only categories that have at least one live shop: an empty category page is a dead end for search engines.
+    const shops = await db.select({ slug: s.businesses.slug, category: s.businesses.category }).from(s.businesses).where(eq(s.businesses.status, 'live')).orderBy(asc(s.businesses.name)).limit(200);
+    const used = new Set(shops.map((b) => b.category));
+    const paths = ['/', '/find', '/rentals', '/print', '/business', '/driver', ...CATEGORIES.filter((x) => used.has(x.id)).map((x) => `/find?category=${x.id}`), ...shops.map((b) => `/b/${b.slug}`)];
     return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((p) => `<url><loc>${esc(url + p)}</loc></url>`).join('')}</urlset>`, 200, { 'content-type': 'application/xml' });
   });
   app.get('*', async (c) => {

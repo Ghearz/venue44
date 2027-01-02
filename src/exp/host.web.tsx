@@ -88,8 +88,8 @@ function subtitle(s: Step, e: Basics, ev?: Ev) {
   return 'Tell everyone the final number';
 }
 function link(s: Step, e: Basics): string | null {
-  if (s.kind === 'quote') return `/find?${new URLSearchParams({ category: s.target, date: e.date, zip: e.zip, ...(['spaces', 'food'].includes(s.target) ? { guests: String(e.guests) } : {}) })}`;
-  if (s.kind === 'rent') return `/rentals?${new URLSearchParams({ category: s.target, guests: String(e.guests), date: e.date })}`;
+  if (s.kind === 'quote') return `/find?${new URLSearchParams({ category: s.target, date: e.date, zip: e.zip, type: e.type, ...(['spaces', 'food'].includes(s.target) ? { guests: String(e.guests) } : { n: String(e.guests) }) })}`;
+  if (s.kind === 'rent') return `/rentals?${new URLSearchParams({ category: s.target, guests: String(e.guests), date: e.date, type: e.type, zip: e.zip })}`;
   if (s.kind === 'print') return `/print/${s.target}`;
   if (s.target === 'insurance') return '/insurance';
   return null;
