@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { MERCH, MERCH_LEAD_DAYS, MERCH_MAX_LINE, printfulOrderRef, printfulRef } from '../src/shared/merch';
+import { bySize, MERCH, MERCH_LEAD_DAYS, MERCH_MAX_LINE, printfulOrderRef, printfulRef } from '../src/shared/merch';
 import { addDays, money, prettyDate, todayCentral, zipCity } from '../src/shared/rules';
 import { admin, me, type Env, type User } from './auth';
 import type { DB, Deps } from './deps';
@@ -45,7 +45,7 @@ export function merchRoutes(app: Hono<Env>, deps: Deps) {
     try { variants = ((await pf()?.variants(p.printfulId)) ?? []).filter((v) => v.inStock); } catch (e) { console.error('printful catalog', (e as Error).message); }
     const looks = new Map<string, string>();
     for (const v of variants) if (v.color && v.image && !looks.has(v.color)) looks.set(v.color, v.image);
-    return c.json({ product: { slug: p.slug, name: p.name, blurb: p.blurb, priceCents: p.priceCents, technique: p.technique }, colors: [...looks].map(([name, image]) => ({ name, image })), sizes: [...new Set(variants.map((v) => v.size).filter(Boolean))], designer: !!pf()?.canDesign });
+    return c.json({ product: { slug: p.slug, name: p.name, blurb: p.blurb, priceCents: p.priceCents, technique: p.technique }, colors: [...looks].map(([name, image]) => ({ name, image })), sizes: [...new Set(variants.map((v) => v.size).filter(Boolean))].sort(bySize), designer: !!pf()?.canDesign });
   });
 
   app.get('/merch/designs', async (c) => {
@@ -68,7 +68,7 @@ export function merchRoutes(app: Hono<Env>, deps: Deps) {
   app.get('/merch/designs/:id', async (c) => {
     const u = me(c), { d, p } = await mine(c, u);
     let variants: { id: number; label: string }[] = [];
-    try { variants = ((await pf()?.variants(p.printfulId)) ?? []).filter((v) => v.inStock).map(({ id, label }) => ({ id, label })); } catch (e) { console.error('printful catalog', (e as Error).message); }
+    try { variants = ((await pf()?.variants(p.printfulId)) ?? []).filter((v) => v.inStock).sort((a, b) => a.color.localeCompare(b.color) || bySize(a.size, b.size)).map(({ id, label }) => ({ id, label })); } catch (e) { console.error('printful catalog', (e as Error).message); }
     return c.json({ design: out(d, p), variants, designer: !!pf()?.canDesign, printfulProductId: p.printfulId, technique: p.technique, externalProductId: printfulRef(d.id) });
   });
   /** A one-time pass for Printful's designer. Made on the server so the token never reaches the browser. */
