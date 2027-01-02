@@ -7,10 +7,8 @@ import { useSession } from '../../lib/session';
 import { EVENT_TYPES, eventType, LAUNCH_ZIP } from '../../shared/catalog';
 import { addDays, todayCentral } from '../../shared/rules';
 import { Btn, cents, Chips, DateField, Field, Notice, Page, T, Wrap } from '../../ui/kit';
-import { web as onWeb } from '../../brand/theme';
-import { Edit as KitEdit } from '../../exp/host';
 
-function NewEvent() {
+export default function NewEvent() {
   const p = useLocalSearchParams<{ type?: string; date?: string; guests?: string; zip?: string; budget?: string }>(), { user } = useSession(), a = useAction();
   const [type, setType] = useState(p.type || 'birthday'), [title, setTitle] = useState(''), [date, setDate] = useState(p.date ?? ''), [guests, setGuests] = useState(p.guests ?? ''), [zip, setZip] = useState(p.zip || LAUNCH_ZIP), [budget, setBudget] = useState(p.budget ?? '');
   const kind = eventType(type), name = title.trim() || (type === 'other' ? 'My event' : `My ${kind.label.toLowerCase()}`);
@@ -27,5 +25,3 @@ function NewEvent() {
     </Wrap></Page>
   );
 }
-
-export default onWeb ? KitEdit : NewEvent;

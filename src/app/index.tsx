@@ -9,8 +9,6 @@ import { Big } from '../ui/day';
 import { Btn, Calendar, Chips, Field, Go, Page, Photo, Row, Sheet, Stage, T, usePad, useWide } from '../ui/kit';
 import { Header } from '../ui/shell';
 import { Word } from '../ui/word';
-import { web as onWeb } from '../brand/theme';
-import { Home as KitHome } from '../exp/host';
 
 const SAY: Record<string, string> = { wedding: 'wedding', birthday: 'birthday', kids: 'kids’ party', baby: 'baby shower', reunion: 'family reunion', holiday: 'holiday party', other: 'get-together' };
 /** A word in the headline that you can change. */
@@ -18,7 +16,7 @@ const Pick = ({ children, label, onPress }: { children: string; label: string; o
 const Tall = ({ look, h, title, text, to, position, label }: { look: keyof typeof LOOK; h: number; title: string; text: string; to: string; position: string; label: string }) => { const wide = useWide(); return <Go to={to} label={title} style={{ flex: wide ? 1 : undefined, gap: 20 }}><Photo look={LOOK[look]} label={label} position={position} style={{ height: wide ? h : 420 }} /><View style={{ gap: 6 }}><T v="h2" level={3} style={wide ? { fontSize: 42, lineHeight: 50 } : undefined}>{title}</T><T color={c.soft} style={{ maxWidth: 340 }}>{text}</T></View></Go>; };
 const Part = ({ who, title, text, to }: { who: string; title: string; text: string; to: string }) => { const wide = useWide(); return <Go to={to} label={`${who}: ${title}`} style={{ flex: wide ? 1 : undefined, borderTopWidth: 2, borderTopColor: c.cream, paddingTop: 22, gap: 10 }}><T color={c.onNavy}>{who}</T><T v="h2" level={3} color={c.white}>{title}</T><T color={c.onNavy} style={{ maxWidth: 320 }}>{text}</T></Go>; };
 
-function Home() {
+export default function Home() {
   const wide = useWide(), pad = usePad(), w = useWindowDimensions().width, inner = Math.min(w, 1600) - pad * 2;
   const [type, setType] = useState('wedding'), [date, setDate] = useState(addDays(todayCentral(), 71)), [guests, setGuests] = useState('120'), [zip, setZip] = useState(LAUNCH_ZIP), [edit, setEdit] = useState<'' | 'type' | 'guests' | 'date' | 'zip'>('');
   const city = zipCity(zip), q = new URLSearchParams({ type, date, guests, zip });
@@ -74,5 +72,3 @@ function Home() {
     </Page>
   );
 }
-
-export default onWeb ? KitHome : Home;

@@ -11,9 +11,6 @@ import { Btn, Chips, Choose, Empty, Field, Line, Loading, Notice, Page, Pair, Pa
 import { WhenFields } from '../ui/when';
 
 type Price = { groups: { businessId: string; name: string; slug: string; city: string; how: 'pickup' | 'delivery'; offersDelivery: boolean; offersPickup: boolean; deliveryFeeCents: number; lines: { itemId: string; name: string; quantity: number; unitCents: number; photo: string; unit: string }[]; deliveryCents: number }[]; prints: { name: string; optionLabel: string; priceCents: number; designCents: number }[]; problems: string[]; itemsCents: number; deliveryCents: number; printCents: number; shippingCents: number; taxCents: number; totalCents: number };
-// What goes into the event form when checkout is off, so staff see exactly what was in the cart.
-const quoteNote = (p: Price) => ['From my cart:', ...p.groups.flatMap((g) => g.lines.map((l) => `${l.quantity} x ${l.name} (${g.name}, ${g.how})`)), ...p.prints.map((x) => `Print: ${x.name}, ${x.optionLabel}${x.designCents ? ', Wild Monkey design' : ''}`)].join('\n');
-
 export default function Cart() {
   const cart = useCart(), { user, meta, refresh } = useSession(), a = useAction();
   const [p, setP] = useState<Price | null>(null), [err, setErr] = useState(''), [address, setAddress] = useState(''), [zip, setZip] = useState(''), [phone, setPhone] = useState(''), [eventId, setEvent] = useState<string | null>(null);
@@ -39,15 +36,12 @@ export default function Cart() {
         <T v="h2">Total</T>
         {p.itemsCents > 0 && <Pair label="Rentals" value={money(p.itemsCents)} />}{p.deliveryCents > 0 && <Pair label="Delivery" value={money(p.deliveryCents)} />}{p.printCents > 0 && <Pair label="Printing" value={money(p.printCents)} />}{p.shippingCents > 0 && <Pair label="Print shipping" value={money(p.shippingCents)} />}<Pair label="Sales tax" value={money(p.taxCents)} /><Line /><Pair strong label="You pay" value={money(p.totalCents)} />
         {p.problems.map((x) => <Notice key={x} tone="bad">{x}</Notice>)}
-        {!meta.paymentsOn ? <>
-          <Notice>Online checkout isn’t open yet. Send us this cart and we’ll confirm prices and dates, then book it with you.</Notice>
-          <Btn to={`/start?note=${encodeURIComponent(quoteNote(p))}${p.groups.length ? '&need=rentals' : ''}`} style={{ alignSelf: 'stretch' }}>Ask us for a quote</Btn>
-        </> : user ? <>
+        {user ? <>
           {ship && <><Field label="Street address and city" autoComplete="street-address" value={address} onChangeText={setAddress} /><Field label="ZIP" inputMode="numeric" maxLength={5} value={zip} onChangeText={setZip} /></>}
           <Field label="Phone for the day of the event" inputMode="tel" autoComplete="tel" value={phone} onChangeText={setPhone} />
           {events.data && events.data.events.length > 0 && <Choose label="Add to one of your events" value={eventId ?? ''} onChange={setEvent} options={[{ id: '', label: 'No event' }, ...events.data.events.map((e) => ({ id: e.id, label: e.title }))]} />}
           {a.error ? <Notice tone="bad">{a.error}</Notice> : null}
-          <Btn busy={a.busy} disabled={p.problems.length > 0} onPress={pay} style={{ alignSelf: 'stretch' }}>{meta.testPayments ? 'Place test order' : `Pay ${money(p.totalCents)}`}</Btn>
+          {meta.paymentsOn ? <Btn busy={a.busy} disabled={p.problems.length > 0} onPress={pay} style={{ alignSelf: 'stretch' }}>{meta.testPayments ? 'Place test order' : `Pay ${money(p.totalCents)}`}</Btn> : <Notice>Payments are not switched on yet. Your cart is saved on this device.</Notice>}
           <T v="small" color={c.soft}>{meta.testPayments ? 'This is a test. No card is charged.' : 'You pay on Stripe’s secure page. Each rental shop has 24 hours to accept, or you get that part back.'}</T>
         </> : <Btn to="/sign-in?next=/cart" style={{ alignSelf: 'stretch' }}>Sign in to check out</Btn>}
       </Panel>}>

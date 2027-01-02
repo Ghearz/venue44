@@ -11,12 +11,10 @@ import { addDays, money, prettyDate, todayCentral } from '../../shared/rules';
 import { Btn, cents, DateField, dollars, Field, Loading, Notice, Page, Pair, Panel, Photo, Problem, Row, Sheet, Split, T, useEdge, useWide, Wrap } from '../../ui/kit';
 import { Big } from '../../ui/day';
 import { Room } from '../../ui/room';
-import { web as onWeb } from '../../brand/theme';
-import { Plan as KitPlan } from '../../exp/host';
 
 type Step = { id: string; key: string; label: string; kind: 'quote' | 'rent' | 'print' | 'task'; target: string; weeks: number; status: 'open' | 'started' | 'done' | 'skipped' };
 type Ev = { id: string; type: string; title: string; date: string; guests: number; zip: string; budgetCents: number; spentCents: number; checklist: Step[]; asked: { category: string; status: string; n: number }[]; rented: { category: string | null; name: string; quantity: number; status: string }[]; printed: { slug: string; status: string }[] };
-function EventPlan() {
+export default function EventPlan() {
   const { id } = useLocalSearchParams<{ id: string }>(), wide = useWide(), edge = useEdge(), a = useAction();
   const { data: e, error, reload } = useApi<Ev>(id ? `/events/${id}` : null);
   const [local, setLocal] = useState<Record<string, Step['status']>>({}), [own, setOwn] = useState(''), [edit, setEdit] = useState<null | { title: string; date: string; guests: string; zip: string; budget: string }>(null), [gone, setGone] = useState(false), [hidden, setHidden] = useState(false);
@@ -71,5 +69,3 @@ function EventPlan() {
     </Page>
   );
 }
-
-export default onWeb ? KitPlan : EventPlan;

@@ -1,5 +1,3 @@
-import { web as onWeb } from '../../brand/theme';
-import { Join as KitJoin } from '../../exp/vendor';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -12,7 +10,7 @@ import { Basics, blank, Fit, Papers, Photos, type Draft } from '../../ui/profile
 
 const steps = ['Your business', 'Jobs you take', 'Photos', 'Paperwork'];
 const SAY = { live: ['You’re live', 'Customers in Frisco can find you now.'], review: ['Almost there', 'A person needs to look at the items below. We’ll email you when you’re live. You can fix them from your profile at any time.'], waitlist: ['You’re on the waiting list', 'We’re opening around Frisco first, then the rest of DFW and North Texas. Your profile is saved for when we reach you.'] } as const;
-function Join() {
+export default function Join() {
   const { user, business, refresh } = useSession(), wide = useWide(), still = useReducedMotion(), a = useAction();
   const [d, setD] = useState<Draft>(blank), [step, setStep] = useState(0), [err, setErr] = useState(''), [res, setRes] = useState<{ status: keyof typeof SAY; slug: string; checks: SignupCheck[] } | null>(null);
   const set = (x: Partial<Draft>) => { setD((o) => ({ ...o, ...x })); setErr(''); };
@@ -39,5 +37,3 @@ function Join() {
     </Wrap></Page>
   );
 }
-
-export default onWeb ? KitJoin : Join;

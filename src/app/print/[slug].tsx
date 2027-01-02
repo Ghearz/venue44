@@ -14,7 +14,7 @@ import { Upload } from '../../ui/upload';
 import type { Product } from './index';
 
 export default function PrintProduct() {
-  const { slug } = useLocalSearchParams<{ slug: string }>(), wide = useWide(), cart = useCart(), { user, meta } = useSession();
+  const { slug } = useLocalSearchParams<{ slug: string }>(), wide = useWide(), cart = useCart(), { user } = useSession();
   const { data, error, reload } = useApi<{ products: Product[] }>('/print'), p = data?.products.find((x) => x.slug === slug);
   const [opt, setOpt] = useState(''), [design, setDesign] = useState<'upload' | 'wild'>('upload'), [art, setArt] = useState<{ id: string; name: string } | null>(null), [brief, setBrief] = useState(''), [err, setErr] = useState('');
   if (error && !data) return <Page><Problem error={error} retry={reload} /></Page>;
@@ -38,8 +38,7 @@ export default function PrintProduct() {
             : <Field label="What should it look like?" multiline value={brief} onChangeText={setBrief} placeholder="Names, date, colors, the feeling you want" hint="A designer sends a proof. Nothing prints until you approve it." />}
         </View>
         {err ? <T role="alert" color={c.bad}>{err}</T> : null}
-        {meta.paymentsOn ? <Btn onPress={add}>{`Add to cart, ${money(o.priceCents + (design === 'wild' ? DESIGN_FEE : 0))}`}</Btn>
-          : <><T v="small" color={c.soft}>Online checkout isn’t open yet. Ask for this and we’ll send a proof and a price by email.</T><Btn to={`/start?note=${encodeURIComponent(`Print: ${p.name}, ${o.label}${design === 'wild' ? `, Wild Monkey design. ${brief}` : ', I have my own design'}`)}`}>Ask for a quote</Btn></>}
+        <Btn onPress={add}>{`Add to cart, ${money(o.priceCents + (design === 'wild' ? DESIGN_FEE : 0))}`}</Btn>
       </View>
     </Wrap></Page>
   );

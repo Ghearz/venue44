@@ -1,5 +1,3 @@
-import { web as onWeb } from '../../brand/theme';
-import { Bookings as KitBookings } from '../../exp/vendor';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { c } from '../../brand/theme';
@@ -35,6 +33,4 @@ function List() {
     </View>; }) : <Empty title={show === 'open' ? 'No open bookings' : 'No past bookings'} text={show === 'open' ? 'When a customer pays for your items, it shows here and in your email.' : undefined}>{show === 'open' ? <Btn kind="line" to="/business/items">Check my items</Btn> : null}</Empty>}
     <Sheet open={Boolean(no)} onClose={() => setNo('')} title="Decline this booking?"><T>The customer gets a full refund and we’ll point them to other shops.</T><Row><Btn kind="danger" busy={a.busy} onPress={() => act(no, 'decline')}>Decline and refund</Btn><Btn kind="quiet" onPress={() => setNo('')}>Go back</Btn></Row></Sheet></Wrap>;
 }
-function Bookings() { return <WithBusiness>{() => <Page footer={false}><Head title="Bookings" text="Accept within 24 hours. Deliver it yourself, or post it to a driver." /><List /></Page>}</WithBusiness>; }
-
-export default onWeb ? KitBookings : Bookings;
+export default function Bookings() { return <WithBusiness>{() => <Page footer={false}><Head title="Bookings" text="Accept within 24 hours. Deliver it yourself, or post it to a driver." /><List /></Page>}</WithBusiness>; }

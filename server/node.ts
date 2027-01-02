@@ -35,11 +35,10 @@ const migrationsFolder = join(here, 'migrations');
 
 const server = new Hono();
 server.use(compress());
-const headers = secureHeaders({
+server.use(secureHeaders({
   contentSecurityPolicy: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
   strictTransportSecurity: url.startsWith('https') ? 'max-age=31536000' : false, xFrameOptions: 'DENY', referrerPolicy: 'strict-origin-when-cross-origin',
-});
-server.use(headers);
+}));
 server.use('/api/*', bodyLimit({ maxSize: 16_000_000, onError: (c) => c.json({ error: 'Files can be up to 15 MB' }, 413) }));
 
 async function main() {
@@ -47,20 +46,9 @@ async function main() {
   const notice = (title: string, text: string) => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Venue 44</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#202940;color:#fff;font:18px/1.5 system-ui;padding:24px"><h1 style="color:#F1DDB5">${title}</h1><p style="max-width:60ch">${text.replace(/[&<>]/g, (x) => `&#${x.charCodeAt(0)};`)}</p></html>`;
   let answer: (r: Request, e: any) => Response | Promise<Response>;
   const hold = (why: string) => { answer = () => new Response(demo || !env('DATABASE_URL') ? notice('Almost there', why) : notice('Back shortly', 'Venue 44 is starting up. Please try again in a few minutes.'), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }); };
-  // While the database connects, pages and files load as usual and only the API waits: it answers 503 with a header
-  // the app recognises, and the app retries, so a form is never shown as sent before it is saved.
-  const root = web.startsWith('/') ? web : join(process.cwd(), web);
-  const shell = existsSync(join(web, 'index.html')) ? readFileSync(join(web, 'index.html'), 'utf8') : '<!doctype html><title>Venue 44</title><div id="root"></div>';
-  const early = new Hono();
-  early.use(headers);
-  early.all('/api/*', (c) => c.json({ error: 'Venue 44 is starting. Try again in a few seconds.', starting: true, up: Math.round(process.uptime()) }, 503, { 'retry-after': '5', 'x-venue44-starting': '1', 'cache-control': 'no-store' }));
-  early.use('*', async (c, next) => (c.req.path === '/' || c.req.path.endsWith('.html') ? next() : serveStatic({ root })(c, next)));
-  early.get('*', (c) => c.html(shell, 200, { 'cache-control': 'no-store' }));
-  const starting = () => { answer = (r, e) => early.fetch(r, e); };
-  starting();
+  hold('Venue 44 is starting. Reload this page in a minute.');
   serve({ fetch: (r, e) => answer(r, e), port });
-  // A setting that is wrong stays wrong until someone fixes it, so that gets a page saying what to fix.
-  const stuck = (why: string, retry = false) => { console.error(`Venue 44 is not open yet. ${why}`); if (retry) starting(); else hold(why); };
+  const stuck = (why: string) => { console.error(`Venue 44 is not open yet. ${why}`); hold(why); };
   if (!env('DATABASE_URL')) return stuck(`Add ${['DATABASE_URL', 'APP_URL'].filter((k) => !env(k)).join(' and ')} to the environment variables in your hosting panel, then redeploy.`);
 
   const socket = env('DATABASE_URL').includes('host=/');
@@ -75,7 +63,7 @@ async function main() {
   const pg = drizzle(pool, { schema });
   for (let wait = 5; ; wait = Math.min(wait * 2, 120)) {
     try { await pool.query('select 1'); await migrate(pg, { migrationsFolder }); break; } catch (e) {
-      const why = explain(e, target); stuck(why.text, why.retry); if (!why.retry) return;
+      const why = explain(e, target); stuck(why.text); if (!why.retry) return;
       console.log(`Trying the database again in ${wait} seconds.`); await new Promise((ok) => setTimeout(ok, wait * 1000));
     }
   }
@@ -110,8 +98,10 @@ async function main() {
 
   const api = createApp(deps);
   server.all('/api/*', (c) => api.fetch(c.req.raw));
+  const root = web.startsWith('/') ? web : join(process.cwd(), web);
   server.get('/_expo/*', async (c, next) => { await next(); if (c.res.ok) c.res.headers.set('cache-control', 'public, max-age=31536000, immutable'); });
   server.use('*', async (c, next) => (c.req.path === '/' || c.req.path.endsWith('.html') ? next() : serveStatic({ root })(c, next)));
+  const shell = existsSync(join(web, 'index.html')) ? readFileSync(join(web, 'index.html'), 'utf8') : '<!doctype html><title>Venue 44</title><div id="root"></div>';
   server.route('/', pages(db, shell, url, demo));
 
   answer = (q, e) => server.fetch(q, e);
