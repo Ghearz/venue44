@@ -3,7 +3,7 @@
    the rows rising in on a stagger, the 0.46 s role pill, the 1.55 s photo settle, and the kit's once-per-visit paint sweep over the logo's brush. The logo itself is the
    supplied artwork, unchanged; its boxed 44 never draws itself in, it fades in once the brush is down. */
 import { gsap } from 'gsap';
-import { usePathname, useGlobalSearchParams } from 'expo-router';
+import { usePathname, useGlobalSearchParams, useIsFocused } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from '../lib/session';
@@ -30,8 +30,9 @@ const media = (n: string) => `/exp/media/${n}.webp`;
 
 /** Each screen says what it is and when its data is in. The frame animates once it is ready, and holds the old glass until then. */
 export function useScreen(kind: string, ready = true, signature = false, active = true) {
-  const f = useFrame();
-  useLayoutEffect(() => { if (active) f.ready({ kind, ready, signature }); });
+  const f = useFrame(), focused = useIsFocused();
+  /* Only the screen on show reports. Screens kept mounted behind it would otherwise fight over the frame, render after render. */
+  useLayoutEffect(() => { if (active && focused) f.ready({ kind, ready, signature }); });
   return f;
 }
 export function usePhoto(p: Photo | undefined) { const f = useFrame(); useEffect(() => { if (p) f.photo(p); }, [p]); }
@@ -162,5 +163,5 @@ const SUB: Record<Role, [string, string][]> = {
   Driver: [['/driver', 'Runs'], ['/driver/pay', 'Pay'], ['/driver/profile', 'Profile']],
 };
 /** The pages that use the kit's look so far. The rest keep their earlier look until they are rebuilt. */
-const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/find$/, /^\/quote$/, /^\/sign-in$/, /^\/inbox(\/[^/]+)?$/, /^\/driver(\/join|\/pay|\/profile|\/run\/[^/]+)?$/, /^\/business(\/join|\/dashboard|\/bookings|\/items|\/membership|\/profile|\/leads(\/[^/]+)?)?$/];
+const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/find$/, /^\/quote$/, /^\/print(\/[^/]+)?$/, /^\/sign-in$/, /^\/inbox(\/[^/]+)?$/, /^\/driver(\/join|\/pay|\/profile|\/run\/[^/]+)?$/, /^\/business(\/join|\/dashboard|\/bookings|\/items|\/membership|\/profile|\/leads(\/[^/]+)?)?$/];
 export const isKitPath = (path: string) => KIT.some((r) => r.test(path));
