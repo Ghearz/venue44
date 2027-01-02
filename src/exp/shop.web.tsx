@@ -2,7 +2,7 @@
    Same API as the old screens: /businesses to browse, /requests/check to test the fit, /requests to send. */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { api, useApi } from '../lib/api';
+import { api, setToken, useApi } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useSession } from '../lib/session';
 import { tellUs } from '../lib/tellus';
@@ -177,5 +177,48 @@ export function PrintProduct() {
         : <label className="full">What should it look like?<textarea name="brief" maxLength={2000} rows={4} placeholder="Names, date, colors, the feeling you want" /></label>}
     </Form>
     {!meta.paymentsOn ? <Note>Online checkout isn’t open yet. We’ll email you a proof and a price; nothing is charged.</Note> : null}
+  </>;
+}
+
+/* ---------- Account ---------- */
+type OrderRow = { id: string; number: string; createdAt: string; totalCents: number; bookings: { business: string }[]; prints: { name: string }[] };
+export function Account() {
+  const { user, ready, favorites, business, driver, signOut, refresh } = useSession(), { part = '' } = useLocalSearchParams<{ part?: '' | 'details' | 'delete' }>();
+  const orders = useApi<{ orders: OrderRow[] }>(user ? '/orders' : null), saved = useApi<{ businesses: Biz[] }>(user && favorites.length ? `/businesses?ids=${favorites.join(',')}` : null);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ok, setOk] = useState(false);
+  useScreen(`account-${part}`, ready && (!user || Boolean(orders.data || orders.error)));
+  if (ready && !user) return <><Title k="Account" t="Your account." d="Sign in to see your orders, events and saved businesses." /><Actions><Btn to="/sign-in?next=/account">Sign in</Btn></Actions></>;
+  if (!user) return <div className="loading"><Title k="Account" t="One moment" /></div>;
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await fn(); return true; } catch (e) { setErr((e as Error).message); return false; } finally { setBusy(false); } };
+  if (part === 'details') return <>
+    <BackBar to="/account" />
+    <Title k="Account · Your details" t="Who we’re talking to." d={`Signed in as ${user.email}. Businesses see your name and phone only once you accept a quote or book.`} />
+    <Form onSubmit={(v) => void run(() => api('/me', { method: 'PATCH', body: { name: v.name.trim(), phone: v.phone.trim() } })).then((r) => { if (r) { setOk(true); void refresh(); } })} action={ok ? 'Saved' : 'Save my details'} busy={busy} error={err} back="/account">
+      <Field t="Name" name="name" value={user.name} autoComplete="name" full />
+      <Field t="Phone" name="phone" value={user.phone} inputMode="text" autoComplete="tel" required={false} full />
+    </Form>
+  </>;
+  if (part === 'delete') return <>
+    <BackBar to="/account" />
+    <Title k="Account · Delete" t="Delete your account?" d={`This removes your profile, events, checklists, messages and files${business ? `, and takes ${business.name} off Venue 44` : ''}. Order records stay without your name, address or phone, because tax law requires them. This can’t be undone.`} />
+    {err ? <p className="error" role="alert">{err}</p> : null}
+    <Actions><Btn kind="secondary" busy={busy} icon={false} onClick={() => void run(async () => { await api('/me', { method: 'DELETE' }); await setToken(null); await refresh(); goTo('/', 'replace'); })}>Delete my account</Btn><Btn kind="link" to="/account">Keep my account</Btn></Actions>
+  </>;
+  const list = orders.data?.orders ?? [];
+  return <>
+    <Title k="Account" t={user.name ? `Hi, ${user.name.split(' ')[0]}.` : 'Your account.'} d={user.email} />
+    <Stack>
+      <Item to="/account?part=details" icon="edit" t="Your details" d={[user.name, user.phone].filter(Boolean).join(' · ') || 'Name and phone'} />
+      <Item to="/plan" icon="Host" t="My events" d="Plans, checklists and budgets" />
+      <Item to="/inbox" icon="quote" t="Inbox" d="Quotes and messages from businesses" />
+      <Item to={business ? '/business/dashboard' : '/business'} icon="Vendor" t={business ? business.name : 'List your business'} d={business ? 'Your desk' : 'Get requests that fit'} />
+      {driver ? <Item to="/driver" icon="Driver" t="Driving" d="Your runs and pay" /> : null}
+      {user.admin ? <Item to="/admin" icon="check" t="Staff page" d="Checks, requests and payouts" /> : null}
+    </Stack>
+    <div className="eyebrow" style={{ marginTop: 30 }}>Orders</div>
+    {!orders.data ? <Note>Looking…</Note> : list.length ? <Stack>{list.map((o) => <Item key={o.id} to={`/orders/${o.id}`} icon="mail" t={`${[...o.bookings.map((b) => b.business), ...o.prints.map((p) => p.name)].join(', ')} · ${money(o.totalCents)}`} d={`Order ${o.number} · ${fmt(o.createdAt.slice(0, 10), true)}`} />)}</Stack> : <Note>No orders yet.</Note>}
+    <div className="eyebrow" style={{ marginTop: 30 }}>Saved businesses</div>
+    {favorites.length && saved.data ? <Stack>{saved.data.businesses.map((b) => <Item key={b.id} to={`/b/${b.slug}`} icon="Vendor" t={b.name} d={[categoryLabel(b.category), about(b)].filter(Boolean).join(' · ')} />)}</Stack> : <Note>Tap “Save” on a business to keep it here.</Note>}
+    <Actions><Btn kind="secondary" icon={false} onClick={() => void signOut().then(() => goTo('/', 'replace'))}>Sign out</Btn><Btn kind="link" to="/account?part=delete">Delete my account</Btn></Actions>
   </>;
 }

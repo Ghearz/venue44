@@ -1,3 +1,5 @@
+import { web as onWeb } from '../brand/theme';
+import { Account as KitAccount } from '../exp/shop';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { c } from '../brand/theme';
@@ -9,7 +11,7 @@ import { BizCard, type Biz } from '../ui/cards';
 import { Btn, Empty, Field, Go, Grid, Loading, Notice, Page, Panel, Row, Sheet, Split, T, Wrap } from '../ui/kit';
 import type { Order } from '../ui/order';
 
-export default function Account() {
+function Account() {
   const { user, ready, favorites, business, signOut, refresh } = useSession(), a = useAction();
   const orders = useApi<{ orders: Order[] }>(user ? '/orders' : null), saved = useApi<{ businesses: Biz[] }>(user && favorites.length ? `/businesses?ids=${favorites.join(',')}` : null);
   const [name, setName] = useState(''), [phone, setPhone] = useState(''), [ok, setOk] = useState(false), [bye, setBye] = useState(false);
@@ -30,3 +32,5 @@ export default function Account() {
     </Page>
   );
 }
+
+export default onWeb ? KitAccount : Account;
