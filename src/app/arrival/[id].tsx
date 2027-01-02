@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { ArrivalPage as KitArrivalPage } from '../../exp/order';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Linking, useWindowDimensions, View } from 'react-native';
@@ -17,7 +19,7 @@ function Watch({ id, who }: { id: string; who: string }) {
   return data ? <LivePanel live={data} who={who} height={wide ? 380 : 300} /> : null;
 }
 /** The host's side of the shared clock. */
-export default function ArrivalPage() {
+function ArrivalPage() {
   const { id } = useLocalSearchParams<{ id: string }>(), wide = useWide(), w = useWindowDimensions().width;
   const { data: a, error, reload } = useApi<Arrival>(id ? `/arrivals/${id}` : null);
   useEffect(() => { const t = setInterval(reload, 30_000); return () => clearInterval(t); }, [reload]);
@@ -53,3 +55,5 @@ export default function ArrivalPage() {
     </Page>
   );
 }
+
+export default onWeb ? KitArrivalPage : ArrivalPage;

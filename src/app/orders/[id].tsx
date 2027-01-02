@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Order as KitOrder } from '../../exp/order';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { c } from '../../brand/theme';
@@ -7,7 +9,7 @@ import { money, prettyWhen } from '../../shared/rules';
 import { Btn, Loading, Notice, Page, Pair, Panel, Problem, Split, T, Wrap } from '../../ui/kit';
 import { OrderView, type Order } from '../../ui/order';
 
-export default function OrderPage() {
+function OrderPage() {
   const { id } = useLocalSearchParams<{ id: string }>(), { meta } = useSession();
   const { data: o, error, reload } = useApi<Order>(id ? `/orders/${id}` : null);
   // Stripe confirms a payment a moment after the customer comes back.
@@ -26,3 +28,5 @@ export default function OrderPage() {
     </Wrap></Page>
   );
 }
+
+export default onWeb ? KitOrder : OrderPage;

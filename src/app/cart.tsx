@@ -1,3 +1,5 @@
+import { web as onWeb } from '../brand/theme';
+import { Cart as KitCart } from '../exp/order';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -14,7 +16,7 @@ type Price = { groups: { businessId: string; name: string; slug: string; city: s
 // What goes into the event form when checkout is off, so staff see exactly what was in the cart.
 const quoteNote = (p: Price) => ['From my cart:', ...p.groups.flatMap((g) => g.lines.map((l) => `${l.quantity} x ${l.name} (${g.name}, ${g.how})`)), ...p.prints.map((x) => `Print: ${x.name}, ${x.optionLabel}${x.designCents ? ', Wild Monkey design' : ''}`)].join('\n');
 
-export default function Cart() {
+function Cart() {
   const cart = useCart(), { user, meta, refresh } = useSession(), a = useAction();
   const [p, setP] = useState<Price | null>(null), [err, setErr] = useState(''), [address, setAddress] = useState(''), [zip, setZip] = useState(''), [phone, setPhone] = useState(''), [eventId, setEvent] = useState<string | null>(null);
   const events = useApi<{ events: { id: string; title: string; zip: string }[] }>(user ? '/events' : null);
@@ -61,3 +63,5 @@ export default function Cart() {
     </Wrap></Page>
   );
 }
+
+export default onWeb ? KitCart : Cart;
