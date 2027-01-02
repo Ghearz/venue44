@@ -10,10 +10,10 @@ import { Btn, cents, Chip, Chips, DateField, Empty, Field, Go, Notice, Page, Row
 
 /** "Plan my event": a person at Venue 44 reads it and gets back to them. Works with no account and no businesses listed yet. */
 export default function Start() {
-  const p = useLocalSearchParams<{ type?: string; date?: string; guests?: string; zip?: string }>(), { user } = useSession(), a = useAction();
+  const p = useLocalSearchParams<{ type?: string; date?: string; guests?: string; zip?: string; need?: string; note?: string }>(), { user } = useSession(), a = useAction();
   const [name, setName] = useState(user?.name ?? ''), [email, setEmail] = useState(user?.email ?? ''), [phone, setPhone] = useState(user?.phone ?? '');
   const [type, setType] = useState(p.type && EVENT_TYPES.some((e) => e.id === p.type) ? p.type : 'wedding'), [date, setDate] = useState(p.date ?? ''), [guests, setGuests] = useState(p.guests ?? ''), [zip, setZip] = useState(p.zip ?? LAUNCH_ZIP);
-  const [budget, setBudget] = useState(0), [needs, setNeeds] = useState<string[]>([]), [details, setDetails] = useState(''), [consent, setConsent] = useState(false), [trap, setTrap] = useState(''), [done, setDone] = useState<string | null>(null);
+  const [budget, setBudget] = useState(0), [needs, setNeeds] = useState<string[]>(CATEGORIES.some((k) => k.id === p.need) ? [p.need as string] : []), [details, setDetails] = useState((p.note ?? '').slice(0, 1500)), [consent, setConsent] = useState(false), [trap, setTrap] = useState(''), [done, setDone] = useState<string | null>(null);
   const city = zipCity(zip);
   const ready = name.trim().length > 1 && /\S+@\S+\.\S+/.test(email) && Boolean(city) && consent;
   if (done) return <Page key="done"><Wrap narrow><Empty title="We have your event" text={`Thank you. A person at Venue 44 reads every request and will get back to you within two working days. We sent a copy to ${email.trim()}. Your reference is ${done}.`}><Row><Btn to="/find">Look around meanwhile</Btn><Btn kind="line" to="/">Back to the start</Btn></Row></Empty></Wrap></Page>;
