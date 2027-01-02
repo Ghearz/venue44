@@ -1,6 +1,6 @@
 /* The design kit's page frame for the website: header with the role selector, the glass panel over a photo, and the footer.
    The motion is the kit's app.js, value for value: a FLIP of the glass shell only (text keeps its natural size),
-   the rows rising in on a stagger, the 0.46 s role pill, the 1.55 s photo settle and the one-time brush reveal of the logo. */
+   the rows rising in on a stagger, the 0.46 s role pill, the 1.55 s photo settle The logo is shown as supplied, with no draw-in. */
 import { gsap } from 'gsap';
 import { usePathname, useGlobalSearchParams } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -22,7 +22,8 @@ type Screen = { key: string; ready: boolean; kind: string; signature: boolean; q
 type FrameApi = { sun: boolean; setSun: (v: boolean) => void; ready: (s: { kind: string; ready: boolean; signature?: boolean }) => void; photo: (p: Photo) => void; still: boolean; gallery: HTMLElement | null; status: (t: string) => void; bump: () => void };
 const Ctx = createContext<FrameApi>(null as never);
 export const useFrame = () => useContext(Ctx);
-const PAINTED = 'v44-painted';
+/** The one easing used by every move: quick to start, long soft landing. */
+const EASE = 'power3.out';
 const media = (n: string) => `/exp/media/${n}.webp`;
 
 /** Each screen says what it is and when its data is in. The frame animates once it is ready, and holds the old glass until then. */
@@ -46,19 +47,19 @@ export function Frame({ children }: { children: ReactNode }) {
   const [statusText, setStatus] = useState('');
   const [sun, setSunState] = useState(() => { try { return localStorage.getItem('v44-sun') === '1'; } catch { return false; } });
   const setSun = (v: boolean) => { setSunState(v); try { localStorage.setItem('v44-sun', v ? '1' : '0'); } catch { /* private mode */ } };
-  const anim = useRef<gsap.core.Timeline | null>(null), art = useRef<gsap.core.Tween | null>(null), ink = useRef<gsap.core.Tween | null>(null);
+  const anim = useRef<gsap.core.Timeline | null>(null), art = useRef<gsap.core.Tween | null>(null);
   const shown = useRef({ key: '', kind: '', first: true }), hero = useRef(''), stillRef = useRef(still), pending = useRef(false), [slow, setSlow] = useState(false);
   stillRef.current = still;
 
   const place = useCallback(() => { const p = panel.current, l = lens.current; if (!p || !l || (pending.current && !slow)) return; Object.assign(l.style, { left: p.offsetLeft + 'px', top: p.offsetTop + 'px', width: p.offsetWidth + 'px', height: p.offsetHeight + 'px' }); }, [slow]);
-  const align = useCallback(() => { const t = nav.current?.querySelector<HTMLElement>('[aria-pressed=true]'); if (t && sel.current) gsap.to(sel.current, { x: t.offsetLeft, width: t.offsetWidth, duration: stillRef.current ? 0 : 0.46, ease: 'power3.out', overwrite: true }); }, []);
+  const align = useCallback(() => { const t = nav.current?.querySelector<HTMLElement>('[aria-pressed=true]'); if (t && sel.current) gsap.to(sel.current, { x: t.offsetLeft, width: t.offsetWidth, duration: stillRef.current ? 0 : 0.46, ease: EASE, overwrite: true }); }, []);
 
   // The kit's updatePhoto(): the next scene fades in over the last one while it settles from 104.5%.
   const photo = useCallback((n: Photo) => {
     if (n === hero.current || !scene.current) return;
     hero.current = n; const sc = scene.current, im = document.createElement('img'); im.src = media(n); im.alt = ''; sc.append(im);
     art.current?.kill(); while (sc.children.length > 2) sc.firstChild!.remove();
-    if (!stillRef.current) art.current = gsap.fromTo(im, { opacity: sc.children.length > 1 ? 0 : 1, scale: 1.045 }, { opacity: 1, scale: 1, duration: 1.55, ease: 'power2.out', onComplete: () => { while (sc.children.length > 1) sc.firstChild!.remove(); } });
+    if (!stillRef.current) art.current = gsap.fromTo(im, { opacity: sc.children.length > 1 ? 0 : 1, scale: 1.045 }, { opacity: 1, scale: 1, duration: 1.55, ease: EASE, onComplete: () => { while (sc.children.length > 1) sc.firstChild!.remove(); } });
     else sc.replaceChildren(im);
   }, []);
 
@@ -77,22 +78,23 @@ export function Frame({ children }: { children: ReactNode }) {
     if (screen.key !== key || !screen.ready) { pending.current = shown.current.key !== '' && !shown.current.first ? true : pending.current; return; }
     if (shown.current.key === key && shown.current.kind === screen.kind) { place(); return; }
     const first = shown.current.first, from = shown.current.kind;
-    const before = l.getBoundingClientRect();
+    const box = () => ({ left: l.offsetLeft, top: l.offsetTop, width: l.offsetWidth, height: l.offsetHeight }), before = box();
     anim.current?.progress(1).kill();
     pending.current = false; setSlow(false);
     shown.current = { key, kind: screen.kind, first: false };
     if (!first) { window.scrollTo(0, 0); p.focus({ preventScroll: true }); }
-    place(); const after = l.getBoundingClientRect();
+    place(); const after = box();
     setStatus('');
     if (stillRef.current) return;
     const signature = screen.signature && ['home', 'edit'].includes(from);
     const d = signature ? 0.9 : role === 'Host' ? 0.7 : 0.36;
-    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    // FLIP for the shell only. Text stays at its natural size. No blur tween.
-    if (!first && before.width) tl.fromTo(l, { x: before.left - after.left, y: before.top - after.top, scaleX: before.width / after.width, scaleY: before.height / after.height, borderRadius: signature ? '60px 34px 58px 38px' : '32px' }, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: parseFloat(getComputedStyle(l).getPropertyValue('--radius')) + 'px', duration: d, ease: 'power2.out', clearProps: 'transform,borderRadius' }, 0);
+    // One easing family for every move, so the glass, the rows, the pill and the photo all settle the same way.
+    const tl = gsap.timeline({ defaults: { ease: EASE } });
+    // The glass moves to its new place and size. Its real edges move (not a stretched copy), so the corners stay round the whole way.
+    if (!first && before.width) { l.classList.add('moving'); tl.fromTo(l, { left: before.left, top: before.top, width: before.width, height: before.height }, { left: after.left, top: after.top, width: after.width, height: after.height, duration: d, onComplete: () => l.classList.remove('moving') }, 0); }
     else tl.from(l, { opacity: 0, y: 14, duration: 1.1, clearProps: 'transform,opacity' }, 0);
     const nodes = [...p.children].flatMap((x) => (x.classList.contains('stack') ? [...x.children] : [x]));
-    tl.from(nodes, { opacity: 0, y: role !== 'Host' ? 4 : signature ? 14 : 18, stagger: first ? 0.12 : signature ? 0.075 : 0.035, duration: first ? 1.04 : signature ? 0.65 : role === 'Host' ? 0.46 : 0.23, clearProps: 'opacity,transform' }, first ? 0.1 : 0);
+    tl.from(nodes, { opacity: 0, y: role !== 'Host' ? 6 : signature ? 14 : 12, stagger: first ? 0.12 : signature ? 0.075 : 0.035, duration: first ? 1.04 : signature ? 0.65 : role === 'Host' ? 0.5 : 0.28, clearProps: 'opacity,transform' }, first ? 0.1 : signature ? 0.12 : 0.06);
     anim.current = tl;
   }, [screen, key, role, place]);
 
@@ -107,13 +109,8 @@ export function Frame({ children }: { children: ReactNode }) {
     return () => { ro.disconnect(); window.removeEventListener('resize', rs); };
   }, [place, align]);
 
-  // The brush and digits of the logo are painted in once per visit.
-  useEffect(() => {
-    let painted = false; try { painted = sessionStorage.getItem(PAINTED) === 'yes'; sessionStorage.setItem(PAINTED, 'yes'); } catch { /* private mode */ }
-    if (!stillRef.current && !painted) ink.current = gsap.fromTo('#ink', { strokeDasharray: 6600, strokeDashoffset: 6600 }, { strokeDashoffset: 0, duration: 1.55, delay: 0.12, ease: 'power2.inOut' });
-  }, []);
   useEffect(() => { const f = () => setStill(Boolean(reduced?.matches)); reduced?.addEventListener('change', f); return () => reduced?.removeEventListener('change', f); }, [reduced]);
-  useEffect(() => { if (still) { anim.current?.progress(1); art.current?.progress(1); ink.current?.progress(1); align(); } }, [still, align]);
+  useEffect(() => { if (still) { anim.current?.progress(1); art.current?.progress(1); align(); } }, [still, align]);
 
   const sides: [Role, string][] = [['Host', user ? '/plan' : '/'], ['Vendor', business ? '/business/dashboard' : '/business'], ['Driver', '/driver']];
   const api: FrameApi = { sun, setSun, ready, photo, still, gallery, status: setStatus, bump };
@@ -142,5 +139,5 @@ export function Frame({ children }: { children: ReactNode }) {
 }
 
 /** The pages that use the kit's look so far. The rest keep their earlier look until they are rebuilt. */
-const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/sign-in$/, /^\/driver(\/join|\/run\/[^/]+)?$/];
+const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/sign-in$/, /^\/driver(\/join|\/run\/[^/]+)?$/, /^\/business(\/join|\/dashboard|\/bookings|\/items|\/membership)?$/];
 export const isKitPath = (path: string) => KIT.some((r) => r.test(path));

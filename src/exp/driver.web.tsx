@@ -48,7 +48,7 @@ export function Runs() {
     <Bar label={`${vehicleLabel(d.vehicle)} · ${d.radiusMiles} mi from ${d.city || d.zip}`} />
     <Title k={d.status === 'live' ? 'Available runs' : 'Driver · checks'} t={d.status !== 'live' ? `Almost there, ${first}.` : data.active.length ? `You’re on, ${first}.` : data.open.length ? `${data.open.length === 1 ? 'One run' : `${data.open.length} runs`} near you.` : 'No posted runs.'}
       d={d.status === 'live' ? (d.stats.weekCents ? `${money(d.stats.weekCents)} earned in the last seven days.` : 'Shops post most runs early in the week for Friday to Sunday.') : d.status === 'suspended' ? 'Your runs are on hold. Contact us if you think this is a mistake.' : 'You can take runs as soon as these checks clear.'} />
-    {d.status !== 'live' ? <Stack>{d.checks.map((c) => <Detail key={c.kind} icon={c.result === 'flag' ? 'clock' : 'check'} t={c.result === 'flag' ? 'Needs you' : c.result === 'skip' ? 'Not checked yet' : 'Done'} d={c.detail} />)}</Stack> : null}
+    {d.status !== 'live' ? <Stack>{d.checks.map((c) => <Detail key={c.kind} icon={c.result === 'flag' ? 'clock' : c.result === 'skip' ? 'circle' : 'check'} t={c.result === 'flag' ? 'Needs you' : c.result === 'skip' ? 'Not checked yet' : 'Done'} d={c.detail} />)}</Stack> : null}
     {data.active.length || data.open.length ? <Stack>
       {data.active.map((r) => <Item key={r.id} to={`/driver/run/${r.id}`} icon="Driver" className="hot" t={`${legWord(r)} · ${stateWord(r)}`} d={`${dayName(r.arriveAt)} · ${hmFull(r.etaAt)} · ${money(r.payCents)}`} />)}
       {data.open.map((r) => <Item key={r.id} to={`/driver/run/${r.id}`} icon="Driver" t={`${money(r.payCents)} for ${miles(r)}`} d={`${fmt(day(r.arriveAt))} · ${window2(r.arriveAt)} · ${vehicleLabel(r.vehicle)} · ${loadText(r)}${r.isSample ? ' · Sample' : ''}`} />)}
@@ -71,7 +71,7 @@ export function Join() {
   useEffect(() => { if (user) setD((o) => ({ ...o, name: o.name || user.name, phone: o.phone || user.phone })); }, [user]);
   useScreen(res ? 'joined' : `join${step}`, ready);
   if (ready && !user) return <><Bar /><Title k="Driver · 01 / 02" t="First, sign in." d="Your runs and your pay belong to your account." /><Actions><Btn to="/sign-in?next=/driver/join">Sign in or join</Btn></Actions></>;
-  if (res) return <><Bar /><Title k="Driver · checks" t={SAY[res.status][0]} d={SAY[res.status][1]} /><Stack>{res.checks.map((c) => <Detail key={c.kind} icon={c.result === 'flag' ? 'clock' : 'check'} t={c.result === 'flag' ? 'Needs you' : c.result === 'skip' ? 'Not checked yet' : 'Done'} d={c.detail} />)}</Stack><Actions><Btn to="/driver">{res.status === 'live' ? 'See open runs' : 'Go to my runs'}</Btn></Actions></>;
+  if (res) return <><Bar /><Title k="Driver · checks" t={SAY[res.status][0]} d={SAY[res.status][1]} /><Stack>{res.checks.map((c) => <Detail key={c.kind} icon={c.result === 'flag' ? 'clock' : c.result === 'skip' ? 'circle' : 'check'} t={c.result === 'flag' ? 'Needs you' : c.result === 'skip' ? 'Not checked yet' : 'Done'} d={c.detail} />)}</Stack><Actions><Btn to="/driver">{res.status === 'live' ? 'See open runs' : 'Go to my runs'}</Btn></Actions></>;
   if (driver) return <><Bar /><Title k="For drivers" t="You’re already signed up." /><Actions><Btn to="/driver">See my runs</Btn></Actions></>;
   if (step === 0) return <>
     <Bar />

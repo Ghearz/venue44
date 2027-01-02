@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Plans as KitPlans } from '../../exp/vendor';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -20,4 +22,6 @@ function Plans({ b, reload }: { b: Mine; reload: () => Promise<void> }) {
     <Sheet open={Boolean(t)} onClose={() => setTo(null)} title={`Switch to ${t?.name}?`}>{t && <><T>{t.monthly ? `${money(t.monthly)} a month, and ${Math.round(t.feeRate * 100)}% of each paid booking. Cancel whenever you like.` : 'Your paid plan ends with the current billing period, and bookings after that have a 15% fee. Extra items, photos and categories stay, but you can’t add more.'}</T>{meta.testPayments ? <Notice>Test mode: nothing is charged.</Notice> : null}{a.error ? <Notice tone="bad">{a.error}</Notice> : null}<Row><Btn busy={a.busy} onPress={change}>{t.monthly && !b.hasSubscription && !meta.testPayments ? 'Go to payment' : `Switch to ${t.name}`}</Btn><Btn kind="quiet" onPress={() => setTo(null)}>{`Stay on ${TIERS[b.tier].name}`}</Btn></Row></>}</Sheet>
   </Wrap></Page>;
 }
-export default function Membership() { return <WithBusiness>{(b, reload) => <Plans b={b} reload={reload} />}</WithBusiness>; }
+function Membership() { return <WithBusiness>{(b, reload) => <Plans b={b} reload={reload} />}</WithBusiness>; }
+
+export default onWeb ? KitPlans : Membership;

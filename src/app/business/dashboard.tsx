@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Desk as KitDesk } from '../../exp/vendor';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -79,4 +81,6 @@ function Board({ b }: { b: Mine }) {
     </View></Page>
   );
 }
-export default function Dashboard() { return <WithBusiness>{(b) => <Board b={b} />}</WithBusiness>; }
+function Dashboard() { return <WithBusiness>{(b) => <Board b={b} />}</WithBusiness>; }
+
+export default onWeb ? KitDesk : Dashboard;

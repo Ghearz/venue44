@@ -18,3 +18,71 @@ html.v44-doc #root { display: block; height: auto; }
 .v44 .code { letter-spacing: .3em; font-weight: 650; }
 .v44 .tabs { margin-top: 18px; }
 @media (max-width: 760px) { .v44 footer .links { justify-content: center; } }
+/* While the glass travels, keep it on its own layer so the blur behind it isn't repainted with the page. */
+.v44 #lens.moving { will-change: left, top, width, height; }
+
+/* ---------- Buttons: a liquid-glass lens over a gold underlay (Henry, Jan 2) ----------
+   Built here from scratch: a gold gradient underneath, a clear glass skin on top with two opposing
+   highlights, a soft inner caustic and a diagonal sheen. No filter touches the label, so it stays crisp. */
+.v44 :is(button, a).primary, .v44 :is(button, a).secondary {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: 46px; padding: 0 7px 0 20px; gap: 12px; border-radius: 999px;
+  font-size: 14px; font-weight: 650; letter-spacing: .005em; color: var(--ink);
+  border: 1px solid #20294024;
+  transition: transform .32s cubic-bezier(.22,1,.36,1), box-shadow .32s cubic-bezier(.22,1,.36,1);
+}
+.v44 :is(button, a).primary {
+  background:
+    linear-gradient(180deg, #ffffff73 0%, #ffffff1a 46%, #ffffff00 54%, #ffffff26 100%),
+    linear-gradient(135deg, #f1ddb5 0%, #e6c49a 48%, #daad83 100%);
+  box-shadow:
+    inset 2px -2px 1px -1px #fffffff0, inset -2px 2px 1px -1px #ffffffe6,
+    inset 6px -6px 1px -6px #ffffff8c, inset -6px 6px 1px -6px #ffffff8c,
+    inset 0 0 2px #2029404d, 0 6px 16px -6px #8a5f3566, 0 2px 4px #20294014;
+}
+.v44 :is(button, a).secondary {
+  background: linear-gradient(180deg, #ffffffb8, #ffffff5c);
+  backdrop-filter: blur(6px) saturate(1.3); -webkit-backdrop-filter: blur(6px) saturate(1.3);
+  box-shadow: inset 2px -2px 1px -1px #fffffff0, inset -2px 2px 1px -1px #ffffffe6, inset 0 0 2px #2029403d, 0 4px 12px -6px #20294033;
+}
+.v44 :is(button, a).secondary:not(:has(svg)) { padding: 0 20px; }
+/* The inner caustic: a blurred ring sitting low inside the lens. */
+.v44 :is(button, a):is(.primary, .secondary)::before {
+  content: ""; position: absolute; z-index: -1; left: 8px; right: 8px; top: 38%; height: calc(100% - 10px);
+  border-radius: 999px; border: 1px solid #20294059; filter: blur(6px); opacity: .55; pointer-events: none;
+}
+/* The sheen: light caught on two opposite corners of thick glass. */
+.v44 :is(button, a):is(.primary, .secondary)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; filter: blur(5px);
+  background: linear-gradient(45deg, #ffffffc7 0%, transparent 16%, transparent 84%, #ffffffc7 100%);
+}
+/* The arrow sits in an ink badge, like the lens button's floating circle. */
+.v44 :is(button, a).primary > svg:last-child {
+  width: 32px; height: 32px; padding: 8px; box-sizing: border-box; flex: none; border-radius: 50%;
+  background: var(--ink); color: #f1ddb5; box-shadow: 0 0 6px #20294040; transition: transform .32s cubic-bezier(.22,1,.36,1);
+}
+.v44 :is(button, a).primary:not(:has(svg)) { padding: 0 22px; }
+@media (hover: hover) and (pointer: fine) {
+  .v44 :is(button, a):is(.primary, .secondary):hover { transform: translateY(-2px); filter: none; box-shadow: inset 2px -2px 1px -1px #fff, inset -2px 2px 1px -1px #fff, inset 0 0 2px #2029404d, 0 10px 22px -8px #8a5f3580, 0 2px 4px #2029401a; }
+  .v44 :is(button, a).primary:hover > svg:last-child { transform: scale(1.08); }
+}
+.v44 :is(button, a):is(.primary, .secondary):active { transform: scale(.96); transition-duration: .12s; }
+.v44 :is(button, a):is(.primary, .secondary):disabled, .v44 :is(button, a):is(.primary, .secondary)[aria-busy] { opacity: .6; cursor: default; transform: none; }
+/* Phones: same proportions, a touch tighter; buttons keep their own width instead of stretching. */
+@media (max-width: 760px) {
+  .v44 :is(button, a).primary, .v44 :is(button, a).secondary { min-height: 44px; font-size: 14px; padding-left: 18px; gap: 10px; }
+  .v44 .actions .primary { flex-grow: 0; }
+}
+/* Drivers work in gloves and sunlight: a wider, taller button, still the same lens. */
+.v44[data-role=Driver] :is(button, a).primary { width: auto; min-width: min(100%, 260px); min-height: 52px; font-size: 16px; }
+.v44[data-role=Driver] :is(button, a).secondary { color: white; background: #ffffff14; border-color: #ffffff40; }
+/* Sunlight mode and reduced transparency: plain, high-contrast, no glass. */
+.v44[data-role=Driver].sun :is(button, a):is(.primary, .secondary) { background: #fff; color: #000; box-shadow: none; border: 2px solid #fff; backdrop-filter: none; }
+.v44[data-role=Driver].sun :is(button, a):is(.primary, .secondary)::before, .v44[data-role=Driver].sun :is(button, a):is(.primary, .secondary)::after { display: none; }
+.v44[data-role=Driver].sun :is(button, a).primary > svg:last-child { background: #000; color: #fff; }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .v44 :is(button, a):is(.primary, .secondary) { background: #e8c79f; box-shadow: none; backdrop-filter: none; border: 1px solid var(--ink); }
+  .v44 :is(button, a).secondary { background: var(--paper); }
+  .v44 :is(button, a):is(.primary, .secondary)::before, .v44 :is(button, a):is(.primary, .secondary)::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .v44 :is(button, a):is(.primary, .secondary), .v44 :is(button, a).primary > svg:last-child { transition: none; } }

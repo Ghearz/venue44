@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Intro as KitIntro } from '../../exp/vendor';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { LOOK } from '../../brand/look';
@@ -8,7 +10,7 @@ import { money } from '../../shared/rules';
 import { Btn, cents, Field, Page, Panel, Photo, Split, Stage, T, useEdge, useWide, Wrap } from '../../ui/kit';
 import { Tiers } from '../../ui/tiers';
 
-export default function ForBusiness() {
+function ForBusiness() {
   const wide = useWide(), pad = useEdge(), { business } = useSession(), [sales, setSales] = useState('1000'), s = cents(sales);
   // Premium pays its own card costs: 2.9% plus 30 cents a booking, here on bookings of about $300.
   const keep = { listed: s - s * TIERS.listed.feeRate, pro: s - s * TIERS.pro.feeRate - TIERS.pro.monthly, premium: s - s * 0.029 - Math.ceil(s / 30000) * 30 - TIERS.premium.monthly };
@@ -31,3 +33,5 @@ export default function ForBusiness() {
     </Page>
   );
 }
+
+export default onWeb ? KitIntro : ForBusiness;

@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Items as KitItems } from '../../exp/vendor';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { c } from '../../brand/theme';
@@ -26,4 +28,6 @@ function List() {
       <Field label="Description" multiline value={e.description} onChangeText={(description) => set({ description })} />{e.photo ? <Photo src={e.photo} style={{ height: 180 }} /> : null}<Upload label={e.photo ? 'Change photo' : 'Add a photo'} onDone={(f) => set({ photo: f.url })} />
       {e.id && <Toggle label="Show this to customers" on={e.active} onChange={(active) => set({ active })} />}{a.error ? <Notice tone="bad">{a.error}</Notice> : null}<Btn busy={a.busy} onPress={save}>Save item</Btn></>}</Sheet></Wrap>;
 }
-export default function Items() { return <WithBusiness>{() => <Page footer={false}><Head title="Items" text="What customers can book from you, and how many are on the shelf." /><List /></Page>}</WithBusiness>; }
+function Items() { return <WithBusiness>{() => <Page footer={false}><Head title="Items" text="What customers can book from you, and how many are on the shelf." /><List /></Page>}</WithBusiness>; }
+
+export default onWeb ? KitItems : Items;
