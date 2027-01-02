@@ -34,6 +34,8 @@ export type Deps = {
     url: string;
     /** Orders are marked paid without a card. Never on for real customers. */
     testPayments: boolean;
+    /** With Stripe connected, customers can pay online only when this is on. Off, shops and drivers can still set up payouts while carts stay on quotes. */
+    checkoutOpen: boolean;
     /** Return sign-in codes in the response. Development and preview only. */
     showCodes: boolean;
     secureCookies: boolean;

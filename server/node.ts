@@ -101,7 +101,7 @@ async function main() {
     // Off unless GEOCODER=census. Sends street addresses (nothing else) to the US Census Bureau.
     geocode: env('GEOCODER') === 'census' ? censusGeocode : undefined,
     config: {
-      url, testPayments: demo && !key, showCodes: demo && !smtp && !graph, secureCookies: url.startsWith('https'),
+      url, testPayments: demo && !key, checkoutOpen: on('CHECKOUT_OPEN'), showCodes: demo && !smtp && !graph, secureCookies: url.startsWith('https'),
       adminEmails: env('ADMIN_EMAILS').toLowerCase().split(/[,\s]+/).filter(Boolean),
       reviewLogin: env('REVIEW_EMAIL') && /^\d{6}$/.test(env('REVIEW_CODE')) ? { email: env('REVIEW_EMAIL').toLowerCase(), code: env('REVIEW_CODE') } : null,
       jobSecret: env('JOB_SECRET'), insuranceUrl: env('INSURANCE_URL'),

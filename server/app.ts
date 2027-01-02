@@ -78,7 +78,7 @@ export function createApp(deps: Deps) {
   /* ---------- Account ---------- */
   app.get('/me', async (c) => {
     const u = c.get('user');
-    const meta = { testPayments: config.testPayments, paymentsOn: Boolean(deps.payments) || config.testPayments, insuranceUrl: config.insuranceUrl };
+    const meta = { testPayments: config.testPayments, paymentsOn: (Boolean(deps.payments) && config.checkoutOpen) || config.testPayments, payoutsOn: Boolean(deps.payments) || config.testPayments, insuranceUrl: config.insuranceUrl };
     if (!u) return c.json({ user: null, business: null, driver: null, favorites: [], meta });
     const [b] = await db.select({ id: s.businesses.id, name: s.businesses.name, slug: s.businesses.slug, status: s.businesses.status }).from(s.businesses).where(eq(s.businesses.ownerId, u.id));
     const [d] = await db.select({ id: s.drivers.id, status: s.drivers.status }).from(s.drivers).where(eq(s.drivers.userId, u.id));
@@ -495,6 +495,7 @@ export function createApp(deps: Deps) {
   app.post('/business/membership', async (c) => {
     const u = me(c), b = await mine(u), { tier } = z.object({ tier: z.enum(tierIds) }).parse(await c.req.json());
     if (tier === b.tier) fail(409, `You are already on ${TIERS[tier].name}`);
+    if (deps.payments && !config.checkoutOpen && !config.testPayments) fail(503, 'Paid plans open when online checkout opens');
     if (!deps.payments) { if (!config.testPayments) fail(503, 'Memberships open when payments are switched on'); await db.update(s.businesses).set({ tier }).where(eq(s.businesses.id, b.id)); return c.json({ url: null }); }
     if (b.stripeSubscriptionId) { if (tier === 'listed') return c.json({ url: await deps.payments.billingPortal(u.stripeCustomerId ?? fail(409, 'We could not find your billing account')) }); await deps.payments.changeTier({ subscriptionId: b.stripeSubscriptionId, tier }); return c.json({ url: null }); }
     return c.json({ url: await deps.payments.subscribe({ businessId: b.id, tier, email: u.email, customerId: u.stripeCustomerId }) });

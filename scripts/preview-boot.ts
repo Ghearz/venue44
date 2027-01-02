@@ -42,7 +42,7 @@ async function main() {
   await db.update(s.businesses).set({ ownerId: owner.id }).where(eq(s.businesses.slug, 'elm-lane-rentals'));
   let staffCode = '';
   const deps: Deps = { db, payments: null, lookupPermit: async () => 'unavailable', mail: async (to, subject) => { if (to === 'staff@example.com') staffCode = subject.slice(0, 6); },
-    config: { url: 'https://venue44.com', testPayments: true, showCodes: true, secureCookies: false, adminEmails: ['staff@example.com'], reviewLogin: null, jobSecret: '', insuranceUrl: '' } };
+    config: { url: 'https://venue44.com', testPayments: true, checkoutOpen: false, showCodes: true, secureCookies: false, adminEmails: ['staff@example.com'], reviewLogin: null, jobSecret: '', insuranceUrl: '' } };
   const api = createApp(deps), files = new Map<string, string>();
   let token = '';
   /* One wedding, so each side opens with something in it: a host, their shop, and the driver on the way. */

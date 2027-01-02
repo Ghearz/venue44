@@ -17,7 +17,7 @@ await seedPrint(db, process.env.KIT_PRINT_ON === '1');
 // KIT_SAMPLES=1 adds the sample shops and runs, to try the vendor and driver screens. Never on the live site.
 if (process.env.KIT_SAMPLES === '1') { await seedDemo(db); await seedRuns(db); }
 const deps: Deps = { db, payments: null, lookupPermit: async () => 'unavailable', mail: async (to, subject) => { console.log('mail', to, subject); },
-  config: { url: 'http://localhost:8081', testPayments: process.env.KIT_SAMPLES === '1', showCodes: true, secureCookies: false, adminEmails: ['staff@example.com'], reviewLogin: null, jobSecret: '', insuranceUrl: '' } };
+  config: { url: 'http://localhost:8081', testPayments: process.env.KIT_SAMPLES === '1', checkoutOpen: false, showCodes: true, secureCookies: false, adminEmails: ['staff@example.com'], reviewLogin: null, jobSecret: '', insuranceUrl: '' } };
 const api = createApp(deps);
 serve({ fetch: (r) => api.fetch(r), port: Number(process.env.PORT || 3000) });
 console.log('kit API on', process.env.PORT || 3000);

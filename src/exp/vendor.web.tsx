@@ -164,7 +164,7 @@ export function Desk() {
       {!needs && !upcoming.length ? <Detail icon="check" t="Nothing waiting on you" d="New requests show up here and in your email." /> : null}
       <Item to="/business/items" icon="chair" t="Inventory" d="Items, prices and quantities" />
       <Item to="/business/membership" icon="Vendor" t="Membership & fees" d={`${t.name} · ${m.tier === 'premium' ? '0% + card costs' : `${pct(t.feeRate)} of paid rentals`}`} />
-      {m.payoutsReady ? <Detail icon="check" t="Getting paid" d="Your bank account is connected." /> : meta.paymentsOn ? <Item onClick={pay} icon="clock" t={m.connected ? 'Finish bank setup' : 'Connect my bank'} d={paying ? 'Opening Stripe…' : 'So customers can book and pay for your rentals.'} /> : <Detail icon="clock" t="Getting paid" d="Online payments aren’t switched on yet. Quote jobs are paid directly to you." />}
+      {m.payoutsReady ? <Detail icon="check" t="Getting paid" d="Your bank account is connected." /> : meta.payoutsOn ? <Item onClick={pay} icon="clock" t={m.connected ? 'Finish bank setup' : 'Connect my bank'} d={paying ? 'Opening Stripe…' : 'So customers can book and pay for your rentals.'} /> : <Detail icon="clock" t="Getting paid" d="Online payments aren’t switched on yet. Quote jobs are paid directly to you." />}
     </Stack>
     <Err>{payErr}</Err>
     <Actions><Btn to="/business/bookings">All bookings</Btn><Btn kind="link" to="/business/profile">Edit listing</Btn><Btn kind="link" to={`/b/${m.slug}`}>See my page</Btn></Actions>

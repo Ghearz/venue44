@@ -84,7 +84,7 @@ export async function price(db: DB, cart: Cart, config: Deps['config'], lock = f
 
 export async function placeOrder(deps: Deps, user: User, cart: Cart, extra: { address: string; zip: string; phone: string; eventId: string | null }) {
   const { db, config, payments } = deps;
-  if (!payments && !config.testPayments) fail(503, 'Payments are not switched on yet. Your cart is saved.');
+  if (!config.testPayments && (!payments || !config.checkoutOpen)) fail(503, 'Online checkout isn’t open yet. Your cart is saved.');
   for (const p of cart.prints) if (p.artworkId) {
     const [f] = await db.select({ id: s.uploads.id }).from(s.uploads).where(and(eq(s.uploads.id, p.artworkId), eq(s.uploads.ownerId, user.id)));
     if (!f) fail(400, 'Upload your design again');

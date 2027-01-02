@@ -42,10 +42,10 @@ beforeAll(async () => {
   await migrate(pg, { migrationsFolder: 'server/migrations' });
   db = pg as unknown as DB;
   await seedPrint(db, true); await seedDemo(db);
-  deps = { db, mail: async (to, subject) => { mail.push({ to, subject }); }, payments: null, lookupPermit: async (id) => (id === '11111111111' ? { found: true, active: true, name: 'BLUE OAK LLC' } : { found: false, active: false, name: '' }), config: { url: 'https://venue44.test', testPayments: true, showCodes: true, secureCookies: true, adminEmails: ['staff@venue44.test'], reviewLogin: { email: 'review@venue44.test', code: '440044' }, jobSecret: 'job', insuranceUrl: '' } };
+  deps = { db, mail: async (to, subject) => { mail.push({ to, subject }); }, payments: null, lookupPermit: async (id) => (id === '11111111111' ? { found: true, active: true, name: 'BLUE OAK LLC' } : { found: false, active: false, name: '' }), config: { url: 'https://venue44.test', testPayments: true, checkoutOpen: true, showCodes: true, secureCookies: true, adminEmails: ['staff@venue44.test'], reviewLogin: { email: 'review@venue44.test', code: '440044' }, jobSecret: 'job', insuranceUrl: '' } };
   app = createApp(deps);
 });
-beforeEach(() => { mail = []; calls.refund = []; calls.transfer = []; deps.payments = null; deps.config.testPayments = true; });
+beforeEach(() => { mail = []; calls.refund = []; calls.transfer = []; deps.payments = null; deps.config.testPayments = true; deps.config.checkoutOpen = true; });
 
 describe('sign-in', () => {
   it('signs in with a code once, and only from Venue 44', async () => {
@@ -202,6 +202,16 @@ describe('bookings', () => {
     await db.update(s.bookings).set({ confirmBy: new Date(Date.now() - 1000).toISOString() }).where(eq(s.bookings.orderId, made.json.orderId));
     await runJobs(deps);
     expect(calls.refund).toEqual([expect.objectContaining({ paymentIntentId: 'pi_2', cents: 30000 + Math.round(30000 * 0.0825) })]);
+  });
+  it('opens payout setup while checkout stays closed', async () => {
+    deps.payments = fakePay; deps.config.testPayments = false; deps.config.checkoutOpen = false;
+    const t = await signIn('closed@x.test'), o = await signIn('closedshop@x.test'); await own('elm-lane-rentals', o);
+    expect((await call('/me', { as: t })).json.meta).toMatchObject({ paymentsOn: false, payoutsOn: true });
+    expect((await call('/business/payouts', { as: o, body: {} })).json.url).toContain('pay.test');
+    expect((await call('/orders', { as: t, body: { cart: { window: null, rentals: [], how: {}, prints: [{ slug: 'banners', optionId: '1', design: 'wild', brief: 'Bright and simple please' }] }, ...extra } })).status).toBe(503);
+    expect((await call('/business/membership', { as: o, body: { tier: 'pro' } })).status).toBe(503);
+    deps.config.checkoutOpen = true;
+    expect((await call('/me', { as: t })).json.meta).toMatchObject({ paymentsOn: true, payoutsOn: true });
   });
   it('refuses to charge when payments are off', async () => {
     deps.config.testPayments = false;
