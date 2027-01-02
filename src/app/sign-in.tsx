@@ -7,8 +7,10 @@ import { api, setToken, useAction } from '../lib/api';
 import { go } from '../lib/nav';
 import { useSession } from '../lib/session';
 import { Btn, Field, Notice, Page, Photo, Row, T, useWide, Wrap } from '../ui/kit';
+import { web as onWeb } from '../brand/theme';
+import { SignIn as KitSignIn } from '../exp/host';
 
-export default function SignIn() {
+function SignIn() {
   const { next } = useLocalSearchParams<{ next?: string }>(), { refresh } = useSession(), wide = useWide(), a = useAction();
   const [email, setEmail] = useState(''), [name, setName] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState(false), [shown, setShown] = useState('');
   // Only paths inside the app, so a crafted link cannot send someone elsewhere after signing in.
@@ -31,3 +33,5 @@ export default function SignIn() {
     </Wrap></Page>
   );
 }
+
+export default onWeb ? KitSignIn : SignIn;

@@ -1,0 +1,20 @@
+/* What the live site needs on top of the kit's stylesheet (exp.css). Kept small, and in the kit's own values. */
+html.v44-doc, html.v44-doc body { height: auto; min-height: 100%; overflow: auto; background: #fcf8f0; }
+html.v44-doc #root { display: block; height: auto; }
+/* The kit uses buttons for every move. On the real site a move to another page is a link, styled like the kit's button. */
+.v44 { width: 100%; min-height: 100vh; box-sizing: border-box; }
+.v44 a { color: inherit; }
+.v44 :where(a.btn) { border: 0; padding: 0; cursor: pointer; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; font-weight: 600; font-size: 14px; text-decoration: none; transition: background-color .2s, scale .14s, box-shadow .2s; }
+.v44 :where(a.btn):active { scale: .974; }
+.v44 .logo svg { width: 100%; height: auto; overflow: visible; }
+/* The older screens' focus ring is tan; the kit's is blue with a white halo. */
+.v44 :focus-visible, .v44 input:focus-visible, .v44 select:focus-visible, .v44 textarea:focus-visible { outline: 3px solid var(--blue) !important; outline-offset: 3px; box-shadow: 0 0 0 3px white; }
+.v44 footer .links { display: inline-flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.v44 footer .links a { text-decoration: none; }
+.v44 footer .links a:hover { text-decoration: underline; }
+/* While the next screen's data loads, the old glass holds its shape for up to half a second. */
+.v44 #panel[data-pending] { opacity: 0; }
+.v44 .loading { min-height: 180px; }
+.v44 .code { letter-spacing: .3em; font-weight: 650; }
+.v44 .tabs { margin-top: 18px; }
+@media (max-width: 760px) { .v44 footer .links { justify-content: center; } }

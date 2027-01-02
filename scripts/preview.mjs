@@ -6,12 +6,12 @@ import { build } from 'esbuild';
 rmSync('preview', { recursive: true, force: true }); mkdirSync('preview/db', { recursive: true });
 const html = readFileSync('dist/web/index.html', 'utf8'), rel = (x) => '.' + x.replace('/_expo/', '/app/');
 const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => rel(m[1])), css = [...html.matchAll(/rel="stylesheet" href="([^"]+)"/g)].map((m) => rel(m[1]));
-cpSync('dist/web/_expo', 'preview/app', { recursive: true }); cpSync('dist/web/demo', 'preview/demo', { recursive: true });
+cpSync('dist/web/_expo', 'preview/app', { recursive: true }); cpSync('dist/web/demo', 'preview/demo', { recursive: true }); cpSync('dist/web/exp', 'preview/exp', { recursive: true });
 for (const d of ['assets/assets', 'assets/node_modules/@expo-google-fonts']) cpSync(`dist/web/${d}`, `preview/${d.replace('node_modules/@expo-google-fonts', 'fonts')}`, { recursive: true });
 const dir = 'preview/app/static/js/web';
 for (const f of readdirSync(dir)) {
   let s = readFileSync(join(dir, f), 'utf8');
-  s = s.replaceAll('/assets/node_modules/@expo-google-fonts/', '/assets/fonts/').replaceAll('"/_expo/', '"./app/').replaceAll('"/assets/', '"./assets/').replaceAll('"/demo/', '"./demo/').replace(/`\/demo\//g, '`./demo/')
+  s = s.replaceAll('/assets/node_modules/@expo-google-fonts/', '/assets/fonts/').replaceAll('"/_expo/', '"./app/').replaceAll('"/assets/', '"./assets/').replaceAll('"/demo/', '"./demo/').replaceAll('/exp/', './exp/').replace(/`\/demo\//g, '`./demo/')
     .replaceAll('window.location', 'window.__loc').replaceAll('window.history', 'window.__hist').replaceAll('location.pathname+location.search', '__loc.pathname+__loc.search');
   writeFileSync(join(dir, f), s);
 }
