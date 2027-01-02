@@ -5,9 +5,11 @@ import { api, useAction } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { blankDriver, Checks, driverBody, DriverFields, DriverPapers, type DriverForm, type Me } from '../../ui/driver';
 import { Btn, Empty, Notice, Page, Row, T, Wrap } from '../../ui/kit';
+import { web as onWeb } from '../../brand/theme';
+import { Join as KitJoin } from '../../exp/driver';
 
 const SAY = { live: ['You’re ready to drive', 'Take your first run whenever one suits you.'], review: ['Almost there', 'A person checks your papers. We’ll email you when you can take runs.'], waitlist: ['You’re on the waiting list', 'We’re opening around Frisco first. Your details are saved for when we reach you.'] } as const;
-export default function JoinDriver() {
+function JoinDriver() {
   const { user, driver, ready, refresh, meta } = useSession(), a = useAction();
   const [d, setD] = useState<DriverForm>(blankDriver), [step, setStep] = useState(0), [res, setRes] = useState<{ status: keyof typeof SAY; checks: Me['checks'] } | null>(null);
   useEffect(() => { if (user) setD((o) => ({ ...o, name: o.name || user.name, phone: o.phone || user.phone })); }, [user]);
@@ -26,3 +28,5 @@ export default function JoinDriver() {
     <Row gap={20}><Btn busy={a.busy} onPress={next}>{step ? 'Finish sign-up' : 'Next'}</Btn>{step > 0 && <Btn kind="quiet" onPress={() => setStep(0)}>Back</Btn>}</Row>
   </Wrap></Page>;
 }
+
+export default onWeb ? KitJoin : JoinDriver;

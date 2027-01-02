@@ -15,6 +15,8 @@ import { choose } from '../../../ui/upload';
 import { ShareBar } from '../../../ui/driveshare';
 import { useLive } from '../../../ui/live';
 import { LiveMap } from '../../../ui/livemap';
+import { web as onWeb } from '../../../brand/theme';
+import { RunPage as KitRunPage } from '../../../exp/driver';
 
 const call = (p: string) => void Linking.openURL(`tel:${p.replace(/[^\d+]/g, '')}`);
 const directions = (p: Place) => { const to = encodeURIComponent(`${p.address ? `${p.address}, ` : ''}${p.city}, TX ${p.zip}`); void Linking.openURL(Platform.OS === 'ios' ? `https://maps.apple.com/?daddr=${to}` : `https://www.google.com/maps/dir/?api=1&destination=${to}`); };
@@ -86,10 +88,12 @@ function Active({ r, reload }: { r: Run; reload: () => void }) {
   </Column>;
 }
 const Finished = ({ r }: { r: Run }) => <Column foot={<View style={{ padding: 24 }}><Btn to="/driver" style={{ alignSelf: 'stretch', minHeight: 72 }}>See my runs</Btn></View>}><Stage style={{ padding: 24, paddingTop: 48, flexGrow: 1 }}><T v="h3" level={1} color={c.white}>{r.status === 'missed' ? 'This run was not finished' : r.paid ? 'Paid to you' : 'Done. This is on its way to you'}</T><Big size={190}>{r.status === 'missed' ? '$0' : `$${pay(r.payCents)}`}</Big><T color={c.white} style={{ fontSize: 18, lineHeight: 27 }}>{loadText(r)}, {r.leg === 'out' ? `${r.shop.city} to ${r.host.city}` : `${r.host.city} back to ${r.shop.city}`}.{r.status === 'done' && !r.paid ? ' We pay a day after each run.' : ''}</T>{r.photo && <Photo src={r.photo} label="Your photo of the setup" style={{ height: 320, marginTop: 28 }} />}</Stage></Column>;
-export default function RunPage() {
+function RunPage() {
   const { id } = useLocalSearchParams<{ id: string }>(), { ready } = useSession();
   const { data: r, error, reload } = useApi<Run>(ready && id ? `/driver/runs/${id}` : null);
   if (error && !r) return <Page><Problem error={error} retry={reload} /></Page>;
   if (!r) return <Page footer={false} dark><Loading tall /></Page>;
   return r.status === 'open' ? <Offer r={r} reload={reload} /> : r.status === 'done' || r.status === 'missed' ? <Finished r={r} /> : <Active key={r.status} r={r} reload={reload} />;
 }
+
+export default onWeb ? KitRunPage : RunPage;

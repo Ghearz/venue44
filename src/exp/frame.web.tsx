@@ -19,7 +19,7 @@ export type Photo = (typeof PHOTOS)[number];
 export const photoFor = (type?: string): Photo => (type === 'wedding' ? 'wedding' : type === 'birthday' ? 'lights' : 'cake');
 
 type Screen = { key: string; ready: boolean; kind: string; signature: boolean; quiet: boolean };
-type FrameApi = { ready: (s: { kind: string; ready: boolean; signature?: boolean }) => void; photo: (p: Photo) => void; still: boolean; gallery: HTMLElement | null; status: (t: string) => void; bump: () => void };
+type FrameApi = { sun: boolean; setSun: (v: boolean) => void; ready: (s: { kind: string; ready: boolean; signature?: boolean }) => void; photo: (p: Photo) => void; still: boolean; gallery: HTMLElement | null; status: (t: string) => void; bump: () => void };
 const Ctx = createContext<FrameApi>(null as never);
 export const useFrame = () => useContext(Ctx);
 const PAINTED = 'v44-painted';
@@ -44,6 +44,8 @@ export function Frame({ children }: { children: ReactNode }) {
   const [still, setStill] = useState(() => Boolean(reduced?.matches));
   const [screen, setScreen] = useState<Screen>({ key, ready: false, kind: '', signature: false, quiet: false });
   const [statusText, setStatus] = useState('');
+  const [sun, setSunState] = useState(() => { try { return localStorage.getItem('v44-sun') === '1'; } catch { return false; } });
+  const setSun = (v: boolean) => { setSunState(v); try { localStorage.setItem('v44-sun', v ? '1' : '0'); } catch { /* private mode */ } };
   const anim = useRef<gsap.core.Timeline | null>(null), art = useRef<gsap.core.Tween | null>(null), ink = useRef<gsap.core.Tween | null>(null);
   const shown = useRef({ key: '', kind: '', first: true }), hero = useRef(''), stillRef = useRef(still), pending = useRef(false), [slow, setSlow] = useState(false);
   stillRef.current = still;
@@ -114,10 +116,10 @@ export function Frame({ children }: { children: ReactNode }) {
   useEffect(() => { if (still) { anim.current?.progress(1); art.current?.progress(1); ink.current?.progress(1); align(); } }, [still, align]);
 
   const sides: [Role, string][] = [['Host', user ? '/plan' : '/'], ['Vendor', business ? '/business/dashboard' : '/business'], ['Driver', '/driver']];
-  const api: FrameApi = { ready, photo, still, gallery, status: setStatus, bump };
+  const api: FrameApi = { sun, setSun, ready, photo, still, gallery, status: setStatus, bump };
   return (
     <Ctx.Provider value={api}>
-      <div ref={root} className={`v44${start ? ' start' : ''}${still ? ' still' : ''}`} data-role={role}>
+      <div ref={root} className={`v44${start ? ' start' : ''}${still ? ' still' : ''}${sun && role === 'Driver' ? ' sun' : ''}`} data-role={role}>
         <header>
           <A to="/" className="btn logo" label="Venue 44 home"><span dangerouslySetInnerHTML={{ __html: logo }} style={{ display: 'contents' }} /></A>
           <nav ref={nav} aria-label="Choose a side"><span id="selector" ref={sel} />{sides.map(([r, to]) => <button key={r} type="button" aria-pressed={r === role} data-role={r} onClick={() => goTo(to)}><Icon k={r} size={18} />{r}</button>)}</nav>
@@ -140,5 +142,5 @@ export function Frame({ children }: { children: ReactNode }) {
 }
 
 /** The pages that use the kit's look so far. The rest keep their earlier look until they are rebuilt. */
-const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/sign-in$/];
+const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/sign-in$/, /^\/driver(\/join|\/run\/[^/]+)?$/];
 export const isKitPath = (path: string) => KIT.some((r) => r.test(path));

@@ -8,6 +8,8 @@ import { vehicleLabel } from '../../shared/driving';
 import { Big, dayName, hm, hmFull, partOfDay } from '../../ui/day';
 import { Checks, loadText, pay, target, WithDriver, type Me, type Run } from '../../ui/driver';
 import { Btn, Go, Loading, Page, Problem, Row, Stage, T, useWide, Wrap } from '../../ui/kit';
+import { web as onWeb } from '../../brand/theme';
+import { Runs as KitRuns } from '../../exp/driver';
 
 function Landing() {
   const wide = useWide(), w = useWindowDimensions().width, { user } = useSession();
@@ -46,8 +48,10 @@ function Board({ d }: { d: Me }) {
     </Wrap>
   </Page>;
 }
-export default function Driver() {
+function Driver() {
   const { ready, driver } = useSession();
   if (!ready) return <Page footer={false} dark><Loading tall /></Page>;
   return driver ? <WithDriver>{(d) => <Board d={d} />}</WithDriver> : <Landing />;
 }
+
+export default onWeb ? KitRuns : Driver;
