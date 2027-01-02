@@ -1,6 +1,7 @@
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import type { PermitLookup } from '../src/shared/rules';
 import type { TierId } from '../src/shared/catalog';
+import type { Printful } from './printful';
 import type * as schema from './schema';
 
 export type DB = PgDatabase<any, typeof schema>;
@@ -30,6 +31,8 @@ export type Deps = {
   lookupPermit: (id: string) => Promise<PermitLookup>;
   /** Turns a street address into a map point. Without it, maps place each stop at the middle of its ZIP. */
   geocode?: (query: string) => Promise<{ lat: number; lng: number } | null>;
+  /** Venue 44's Printful account. Without it, the merch pages show products but hosts ask for a quote instead of designing. */
+  printful?: Printful | null;
   config: {
     url: string;
     /** Orders are marked paid without a card. Never on for real customers. */

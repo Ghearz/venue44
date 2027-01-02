@@ -36,6 +36,13 @@
       "when": 1798843412013,
       "tag": "0004_live_map",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798860188933,
+      "tag": "0005_merch",
+      "breakpoints": true
     }
   ]
 }

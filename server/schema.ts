@@ -106,6 +106,22 @@ export const printJobs = pgTable('print_jobs', {
   status: text('status').$type<'unpaid' | 'file_check' | 'designing' | 'proof' | 'printing' | 'shipped' | 'cancelled'>().notNull().default('unpaid'), proofId: uuid('proof_id'), tracking: text('tracking').notNull().default(''), createdAt: created(),
 }, (t) => [index('print_jobs_order').on(t.orderId)]);
 
+/** Merch a host designs in Printful's embedded designer. Prices are ours; Printful's cost is checked before we quote. */
+export const merchProducts = pgTable('merch_products', {
+  id: id(), slug: text('slug').notNull().unique(), name: text('name').notNull(), blurb: text('blurb').notNull().default(''), printfulId: integer('printful_id').notNull(), technique: text('technique').notNull(),
+  priceCents: integer('price_cents').notNull(), active: boolean('active').notNull().default(false), sort: integer('sort').notNull().default(0),
+});
+export type MerchLine = { variantId: number; label: string; quantity: number };
+export const merchDesigns = pgTable('merch_designs', {
+  id: id(), userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }), productId: uuid('product_id').notNull().references(() => merchProducts.id, { onDelete: 'restrict' }), eventId: uuid('event_id').references(() => events.id, { onDelete: 'set null' }),
+  /** Printful's id for the saved design. Null until the host presses save in the designer. */
+  templateId: integer('template_id'), status: text('status').$type<'designing' | 'requested' | 'sent' | 'cancelled'>().notNull().default('designing'),
+  lines: jsonb('lines').$type<MerchLine[]>().notNull().default([]), unitCents: integer('unit_cents').notNull().default(0), quotedCents: integer('quoted_cents').notNull().default(0),
+  address: text('address').notNull().default(''), zip: text('zip').notNull().default(''), needBy: date('need_by', { mode: 'string' }), note: text('note').notNull().default(''),
+  /** When the host said they own or may use every image and word in the design. */
+  rightsAt: at('rights_at'), costCents: integer('cost_cents'), mockups: jsonb('mockups').$type<string[]>().notNull().default([]), printfulOrderId: text('printful_order_id'), createdAt: created(), updatedAt: at('updated_at').notNull().default(sql`now()`),
+}, (t) => [index('merch_designs_user').on(t.userId), index('merch_designs_status').on(t.status)]);
+
 export const reviews = pgTable('reviews', {
   id: id(), businessId: uuid('business_id').notNull().references(() => businesses.id, { onDelete: 'cascade' }), userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }), leadId: uuid('lead_id').unique(), bookingId: uuid('booking_id').unique(), rating: integer('rating').notNull(), body: text('body').notNull().default(''), author: text('author').notNull(), hidden: boolean('hidden').notNull().default(false), createdAt: created(),
 }, (t) => [index('reviews_business').on(t.businessId)]);

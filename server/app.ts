@@ -10,6 +10,7 @@ import type { Deps } from './deps';
 import { canSeeRunPhoto, driverRoutes, runOut, runsFor } from './drivers';
 import { liveRoutes } from './live';
 import { intakeRoutes, tellSignup } from './intake';
+import { merchRoutes } from './merch';
 import { cartSchema, isBookable, markPaid, placeOrder, price, refundBooking, runJobs, send, taken, tellBusiness, tellCustomer } from './orders';
 import * as s from './schema';
 import { fail, hoursFromNow, limiter, same, slugify, sniff } from './util';
@@ -510,6 +511,7 @@ export function createApp(deps: Deps) {
   driverRoutes(app, deps);
   liveRoutes(app, deps);
   intakeRoutes(app, deps);
+  merchRoutes(app, deps);
 
   /* ---------- Venue 44 staff ---------- */
   app.get('/admin', async (c) => {

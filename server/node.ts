@@ -17,7 +17,9 @@ import { graphMail } from './graphmail';
 import { forgetOldInquiries } from './intake';
 import { runJobs } from './orders';
 import { censusGeocode } from './live';
+import { seedMerch } from './merch';
 import { pages } from './pages';
+import { printfulApi } from './printful';
 import { lookupPermit } from './permit';
 import * as schema from './schema';
 import { removeDemo, seedDemo, seedPrint, seedRuns } from './seed';
@@ -35,9 +37,10 @@ const migrationsFolder = join(here, 'migrations');
 
 const server = new Hono();
 server.use(compress());
-// The live map reads its style, tiles, fonts and icons from OpenFreeMap; nothing else leaves the site.
+// The live map reads its style, tiles, fonts and icons from OpenFreeMap. Printful's merch designer loads its script and frame,
+// and its catalog photos. Nothing else leaves the site.
 const headers = secureHeaders({
-  contentSecurityPolicy: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'", 'https://tiles.openfreemap.org'], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
+  contentSecurityPolicy: { defaultSrc: ["'self'"], scriptSrc: ["'self'", 'https://files.cdn.printful.com'], frameSrc: ['https://www.printful.com'], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:', 'https://files.cdn.printful.com'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'", 'https://tiles.openfreemap.org'], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
   strictTransportSecurity: url.startsWith('https') ? 'max-age=31536000' : false, xFrameOptions: 'DENY', referrerPolicy: 'strict-origin-when-cross-origin',
 });
 server.use(headers);
@@ -82,6 +85,7 @@ async function main() {
   }
   const db = pg as unknown as DB;
   await seedPrint(db, demo);
+  await seedMerch(db, demo);
   if (demo) { await seedDemo(db); await seedRuns(db); } else if (on('REMOVE_SAMPLES')) await removeDemo(db);
 
   const graph = env('MS_CLIENT_ID') ? graphMail({ tenant: env('MS_TENANT_ID'), clientId: env('MS_CLIENT_ID'), secret: env('MS_CLIENT_SECRET'), from: env('MAIL_FROM').replace(/^.*<|>.*$/g, '').trim() }) : null;
@@ -100,6 +104,8 @@ async function main() {
     lookupPermit: lookupPermit(env('COMPTROLLER_API_KEY')),
     // Off unless GEOCODER=census. Sends street addresses (nothing else) to the US Census Bureau.
     geocode: env('GEOCODER') === 'census' ? censusGeocode : undefined,
+    // Venue 44's own Printful store. The catalog is public, so sizes show before the tokens are set.
+    printful: printfulApi({ storeToken: env('PRINTFUL_TOKEN'), designToken: env('PRINTFUL_EDM_TOKEN'), storeId: env('PRINTFUL_STORE_ID') || undefined }),
     config: {
       url, testPayments: demo && !key, showCodes: demo && !smtp && !graph, secureCookies: url.startsWith('https'),
       adminEmails: env('ADMIN_EMAILS').toLowerCase().split(/[,\s]+/).filter(Boolean),
