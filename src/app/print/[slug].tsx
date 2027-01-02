@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { PrintProduct as KitPrintProduct } from '../../exp/shop';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -13,7 +15,7 @@ import { Piece } from '../../ui/print';
 import { Upload } from '../../ui/upload';
 import type { Product } from './index';
 
-export default function PrintProduct() {
+function PrintProduct() {
   const { slug } = useLocalSearchParams<{ slug: string }>(), wide = useWide(), cart = useCart(), { user, meta } = useSession();
   const { data, error, reload } = useApi<{ products: Product[] }>('/print'), p = data?.products.find((x) => x.slug === slug);
   const [opt, setOpt] = useState(''), [design, setDesign] = useState<'upload' | 'wild'>('upload'), [art, setArt] = useState<{ id: string; name: string } | null>(null), [brief, setBrief] = useState(''), [err, setErr] = useState('');
@@ -44,3 +46,5 @@ export default function PrintProduct() {
     </Wrap></Page>
   );
 }
+
+export default onWeb ? KitPrintProduct : PrintProduct;

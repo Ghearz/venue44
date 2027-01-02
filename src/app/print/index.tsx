@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { PrintList as KitPrintList } from '../../exp/shop';
 import { View } from 'react-native';
 import { c } from '../../brand/theme';
 import { useApi } from '../../lib/api';
@@ -8,7 +10,7 @@ import { Btn, Empty, Go, Grid, Head, Loading, Page, Problem, T, useWide, Wrap } 
 import { Piece } from '../../ui/print';
 
 export type Product = { id: string; slug: string; name: string; section: string; description: string; ratio: number; shape: string; options: { id: string; label: string; priceCents: number }[] };
-export default function Print() {
+function Print() {
   const { data, error, reload } = useApi<{ products: Product[] }>('/print'), wide = useWide(), { meta } = useSession();
   return (
     <Page><Head title="Print shop" text={`Upload your own design, or have Wild Monkey make one for ${money(DESIGN_FEE)} and approve it before it prints.`} />
@@ -18,3 +20,5 @@ export default function Print() {
     </Page>
   );
 }
+
+export default onWeb ? KitPrintList : Print;

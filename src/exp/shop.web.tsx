@@ -6,10 +6,11 @@ import { api, useApi } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useSession } from '../lib/session';
 import { tellUs } from '../lib/tellus';
-import { CATEGORIES, categoryLabel, LAUNCH_ZIP } from '../shared/catalog';
+import { CATEGORIES, categoryLabel, DESIGN_FEE, LAUNCH_ZIP } from '../shared/catalog';
 import { addDays, todayCentral, type FitCheck } from '../shared/rules';
 import type { Biz } from '../ui/cards';
 import { useScreen } from './frame.web';
+import { Paper } from './vendor.web';
 import { Actions, BackBar, Btn, Detail, Facts, Field, fmt, Form, goTo, Item, money, Note, Select, Stack, Title } from './ui.web';
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
@@ -129,5 +130,52 @@ export function Quote() {
     {err ? <p className="error" role="alert">{err}</p> : null}
     <Actions><Btn busy={busy} onClick={send}>{user ? (who.length > 1 ? `Send to ${who.length} businesses` : 'Send request') : 'Sign in to send'}</Btn><Btn kind="link" onClick={() => setStep('budget')}>Edit</Btn></Actions>
     {!user ? <Note>We’ll email you a sign-in code. Your request waits here until you’re back.</Note> : null}
+  </>;
+}
+
+/* ---------- Print shop ---------- */
+type Product = { id: string; slug: string; name: string; section: string; description: string; options: { id: string; label: string; priceCents: number }[] };
+export function PrintList() {
+  const { data, error } = useApi<{ products: Product[] }>('/print'), { meta } = useSession();
+  useScreen('print', Boolean(data || error));
+  const list = data?.products ?? [], low = (p: Product) => Math.min(...p.options.map((o) => o.priceCents));
+  return <>
+    <BackBar to="/plan" num="Print" />
+    <Title k="Print shop" t={data && !list.length ? 'Opening soon.' : 'Print it once, right.'} d={data && !list.length ? 'We’re setting final prices with our printer. Everything else on Venue 44 is open.' : `Upload your own design, or have Wild Monkey make one for ${money(DESIGN_FEE)}. Nothing prints until you approve the proof.`} />
+    {error ? <Note>{error.message}</Note> : !data ? <Note>Looking…</Note> : list.length ? <Stack>{list.map((p) => <Item key={p.id} to={`/print/${p.slug}`} icon="mail" t={`${p.name} · From ${money(low(p))}`} d={p.description} />)}</Stack> : <Actions><Btn to="/find">Find vendors</Btn></Actions>}
+    {meta.merchOn ? <Note>Want shirts, hats or mugs? <a href="/merch" onClick={(e) => { e.preventDefault(); goTo('/merch'); }}>Design event merch</a>.</Note> : null}
+  </>;
+}
+export function PrintProduct() {
+  const { slug } = useLocalSearchParams<{ slug: string }>(), { user, meta } = useSession(), cart = useCart();
+  const { data, error } = useApi<{ products: Product[] }>('/print'), p = data?.products.find((x) => x.slug === slug);
+  const [opt, setOpt] = useState(''), [design, setDesign] = useState<'upload' | 'wild'>('upload'), [art, setArt] = useState<{ id: string; name: string } | null>(null), [err, setErr] = useState('');
+  useScreen(`print-${slug}`, Boolean(data || error));
+  if (error && !data) return <><BackBar to="/print" /><Title k="Print" t="Something went wrong." d={error.message} /></>;
+  if (!data) return <div className="loading"><Title k="Print" t="One moment" /></div>;
+  if (!p) return <><BackBar to="/print" /><Title k="Print" t="We don’t print that right now." /><Actions><Btn to="/print">See what we print</Btn></Actions></>;
+  const o = p.options.find((x) => x.id === opt) ?? p.options[0], total = o.priceCents + (design === 'wild' ? DESIGN_FEE : 0);
+  const submit = (v: Record<string, string>) => {
+    const brief = (v.brief ?? '').trim();
+    if (design === 'upload' && !art) return setErr('Upload your design first.');
+    if (design === 'wild' && brief.length < 10) return setErr('Tell the designer a little more: names, date, colors.');
+    if (!meta.paymentsOn) { goTo(`/start?note=${encodeURIComponent(`Print: ${p.name}, ${o.label}${design === 'wild' ? `, Wild Monkey design. ${brief}` : `, my own design (${art?.name ?? 'uploaded'})`}`)}`); return; }
+    cart.addPrint({ slug: p.slug, name: p.name, optionId: o.id, optionLabel: o.label, design, artworkId: art?.id ?? null, artworkName: art?.name ?? '', brief });
+    goTo('/cart');
+  };
+  return <>
+    <BackBar to="/print" num={p.section} />
+    <Title k={`Print · ${p.name}`} t="Start with a design." d={p.description} />
+    <Stack>
+      <Item icon={design === 'upload' ? 'check' : 'circle'} className={design === 'upload' ? 'pick' : ''} pressed={design === 'upload'} onClick={() => { setDesign('upload'); setErr(''); }} t="Use a finished file" d="PDF, JPG, PNG or WebP up to 15 MB. We check every file before it prints." />
+      <Item icon={design === 'wild' ? 'check' : 'circle'} className={design === 'wild' ? 'pick' : ''} pressed={design === 'wild'} onClick={() => { setDesign('wild'); setErr(''); }} t={`Ask Wild Monkey · ${money(DESIGN_FEE)}`} d="A designer sends a proof. Nothing prints until you approve it." />
+    </Stack>
+    <Form key={design} onSubmit={submit} action={meta.paymentsOn ? `Add to cart · ${money(total)}` : 'Ask for a proof and price'} error={err}>
+      <label className="full">Size or quantity<select name="option" defaultValue={o.id} onChange={(e) => setOpt(e.target.value)}>{p.options.map((x) => <option key={x.id} value={x.id}>{`${x.label} · ${money(x.priceCents)}`}</option>)}</select></label>
+      {design === 'upload' ? (user ? <div className="full"><Paper label={art ? 'Choose another file' : 'Upload your design'} done={art ? art.name : ''} pdf isPrivate onDone={(f) => { setArt(f); setErr(''); }} /></div>
+        : <div className="full"><Btn kind="secondary" to={`/sign-in?next=/print/${p.slug}`}>Sign in to upload</Btn></div>)
+        : <label className="full">What should it look like?<textarea name="brief" maxLength={2000} rows={4} placeholder="Names, date, colors, the feeling you want" /></label>}
+    </Form>
+    {!meta.paymentsOn ? <Note>Online checkout isn’t open yet. We’ll email you a proof and a price; nothing is charged.</Note> : null}
   </>;
 }
