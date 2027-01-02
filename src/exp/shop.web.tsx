@@ -1,0 +1,133 @@
+/* Finding vendors and asking them for quotes, in the design kit's look (the kit's quote, match and request screens).
+   Same API as the old screens: /businesses to browse, /requests/check to test the fit, /requests to send. */
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { api, useApi } from '../lib/api';
+import { useCart } from '../lib/cart';
+import { useSession } from '../lib/session';
+import { tellUs } from '../lib/tellus';
+import { CATEGORIES, categoryLabel, LAUNCH_ZIP } from '../shared/catalog';
+import { addDays, todayCentral, type FitCheck } from '../shared/rules';
+import type { Biz } from '../ui/cards';
+import { useScreen } from './frame.web';
+import { Actions, BackBar, Btn, Detail, Facts, Field, fmt, Form, goTo, Item, money, Note, Select, Stack, Title } from './ui.web';
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
+const dollarsOf = (v: string) => Math.round(Number(String(v ?? '').replace(/[^\d.]/g, '')) * 100) || 0;
+const from = (b: Biz) => (b.priceFromCents ? `From ${money(b.priceFromCents)}${b.priceUnit && b.priceUnit !== 'job' ? ` per ${b.priceUnit}` : ''}` : 'Price on request');
+const about = (b: Biz) => [b.city, b.miles != null ? `${Math.round(b.miles)} mi` : '', b.rating ? `${b.rating.toFixed(1)} from ${b.reviews}` : '', b.insured ? 'Insured' : '', b.isSample ? 'Sample' : ''].filter(Boolean).join(' · ');
+
+/* ---------- Find vendors ---------- */
+export function Find() {
+  const p = useLocalSearchParams<{ category?: string; q?: string; guests?: string; zip?: string; date?: string; type?: string; n?: string; page?: string }>();
+  const cat = CATEGORIES.find((x) => x.id === p.category), page = Number(p.page) || 0, cart = useCart();
+  const query = new URLSearchParams({ page: String(page), ...(cat ? { category: cat.id } : {}), ...(p.q ? { q: p.q } : {}), ...(Number(p.guests) > 0 ? { guests: String(p.guests) } : {}), ...(/^\d{5}$/.test(p.zip ?? '') ? { zip: String(p.zip) } : {}), ...(p.date ? { date: String(p.date) } : {}) });
+  const { data, error, loading } = useApi<{ businesses: Biz[]; more: boolean }>(`/businesses?${query}`);
+  useScreen(`find-${cat?.id ?? 'all'}`, Boolean(data || error));
+  const picked = cart.compare.filter((x) => x.category === cat?.id);
+  const search = (v: Record<string, string>) => router.setParams({ category: v.category || '', q: v.q.trim(), date: v.date, guests: v.guests, zip: v.zip, page: '' });
+  const ask = `/quote?${new URLSearchParams({ category: cat?.id ?? '', ids: picked.map((x) => x.id).join(','), ...(p.date ? { date: String(p.date) } : {}), ...(p.guests || p.n ? { guests: String(p.guests || p.n) } : {}), ...(p.zip ? { zip: String(p.zip) } : {}) })}`;
+  const list = data?.businesses ?? [];
+  return <>
+    <BackBar to="/plan" num={cat ? categoryLabel(cat.id) : 'Everyone'} />
+    <Title k={p.date ? `Free on ${fmt(String(p.date), true)}` : 'Find vendors'} t={cat ? `${cat.label}.` : 'Who do you need?'} d={cat ? `${cat.who}. Choose up to four and ask them all at once. No one gets your phone or email until you accept a quote.` : 'Pick a kind of business to compare and ask up to four for a quote at once.'} />
+    <Form key={String(query)} id="search" onSubmit={search} action="Search">
+      <Select t="What you need" name="category" value={cat?.id ?? ''} options={[['', 'Everyone'], ...CATEGORIES.map((x) => [x.id, x.label] as [string, string])]} />
+      <Field t="Search" name="q" value={p.q ?? ''} required={false} placeholder="Brisket, tents, DJ" full />
+      <Field t="Date" name="date" type="date" value={p.date ?? ''} min={addDays(todayCentral(), 1)} required={false} />
+      <Field t="Guests" name="guests" value={p.guests ?? ''} inputMode="numeric" pattern="\d*" required={false} />
+      <Field t="Near ZIP" name="zip" value={p.zip ?? LAUNCH_ZIP} inputMode="numeric" pattern="\d{5}" maxLength={5} required={false} />
+    </Form>
+    {error ? <Note>{error.message}</Note> : !data ? <Note>Looking…</Note> : list.length ? <div style={{ opacity: loading ? 0.5 : 1 }}>
+      <Stack>{list.map((b) => cat
+        ? <Item key={b.id} icon={picked.some((x) => x.id === b.id) ? 'check' : 'circle'} className={picked.some((x) => x.id === b.id) ? 'pick' : ''} pressed={picked.some((x) => x.id === b.id)} onClick={() => cart.toggleCompare({ id: b.id, name: b.name, category: b.category })} t={`${b.name} · ${from(b)}`} d={[about(b), b.tagline].filter(Boolean).join(' · ')} />
+        : <Item key={b.id} to={`/b/${b.slug}`} icon="Vendor" t={b.name} d={[categoryLabel(b.category), about(b), from(b)].filter(Boolean).join(' · ')} />)}</Stack>
+      {cat ? <Note>{picked.length ? `${picked.length} of 4 picked${picked.length === 4 ? ', the most you can ask at once' : ''}. ` : ''}See a business first: {list.map((b, i) => <span key={b.id}>{i ? ', ' : ''}<a href={`/b/${b.slug}`} onClick={(e) => { e.preventDefault(); goTo(`/b/${b.slug}`); }}>{b.name}</a></span>)}.</Note> : null}
+      <Actions>
+        {cat ? <Btn to={ask} disabled={!picked.length}>{picked.length ? `Ask ${picked.length === 1 ? picked[0].name : `these ${picked.length}`} for a quote` : 'Pick who to ask'}</Btn> : null}
+        {page > 0 ? <Btn kind="secondary" onClick={() => router.setParams({ page: String(page - 1) })}>Previous</Btn> : null}
+        {data.more ? <Btn kind="secondary" onClick={() => router.setParams({ page: String(page + 1) })}>More</Btn> : null}
+      </Actions>
+    </div> : <>
+      <Note>No one matches that yet. Try fewer guests, a wider search or another kind of business. New businesses join every week as we open up North Texas.</Note>
+      <Actions><Btn to={`/start?${tellUs({ type: p.type, date: p.date, guests: p.guests || p.n, zip: p.zip, need: cat?.id })}`}>Tell us, and we’ll find someone</Btn><Btn kind="link" to={cat ? `/find?category=${cat.id}` : '/find'}>Clear the filters</Btn></Actions>
+    </>}
+  </>;
+}
+
+/* ---------- Ask for quotes: budget, the fit, review, sent ---------- */
+type Result = { businessId: string; name: string; ok: boolean; checks: FitCheck[] };
+type Ev = { id: string; title: string; date: string; guests: number; zip: string };
+type Ask = { eventId: string; date: string; guests: string; zip: string; budget: string; details: string };
+const KEY = 'v44-quote';
+export function Quote() {
+  const p = useLocalSearchParams<{ category?: string; ids?: string; event?: string; date?: string; guests?: string; zip?: string }>(), { ready, user } = useSession(), cart = useCart();
+  const category = one(p.category), ids = useMemo(() => one(p.ids).split(',').filter(Boolean), [p.ids]);
+  const biz = useApi<{ businesses: Biz[] }>(ids.length ? `/businesses?ids=${ids.join(',')}` : null), events = useApi<{ events: Ev[] }>(user ? '/events' : null);
+  const saved = (() => { try { const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null'); return s && s.ids === ids.join(',') ? (s.ask as Ask) : null; } catch { return null; } })();
+  const [ask, setAsk] = useState<Ask | null>(saved), [step, setStep] = useState<'budget' | 'fit' | 'review' | 'sent'>(saved ? 'review' : 'budget');
+  const [res, setRes] = useState<Result[] | null>(null), [pick, setPick] = useState<string[]>([]), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [sent, setSent] = useState(0);
+  const label = categoryLabel(category), names = biz.data?.businesses.map((b) => b.name) ?? [];
+  useScreen(`quote-${step}`, ready && (!ids.length || Boolean(biz.data || biz.error)) && (step !== 'fit' || Boolean(res || err)));
+  const body = (a: Ask) => ({ category, date: a.date, guests: Number(a.guests), zip: a.zip, budgetCents: dollarsOf(a.budget), businessIds: ids });
+  useEffect(() => { if (step !== 'fit' || !ask) return; let live = true; setRes(null); setErr('');
+    api<{ results: Result[] }>('/requests/check', { body: body(ask) }).then((r) => { if (!live) return; setRes(r.results); setPick(r.results.filter((x) => x.ok).map((x) => x.businessId)); }, (e) => live && setErr(e.message));
+    return () => { live = false; }; }, [step, ask]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!ids.length) return <><BackBar to="/find" /><Title k="Ask for quotes" t="Pick who to ask first." d="Choose up to four businesses of the same kind." /><Actions><Btn to="/find">Find vendors</Btn></Actions></>;
+  if (step === 'sent') return <><Title k={`${label} · Sent`} t={sent === 1 ? 'Your request is on its way.' : `Sent to ${sent} businesses.`} d="You’ll get an email as each one answers. Quotes and messages wait in your inbox. Contact details stay private until you accept a quote." /><Actions><Btn to="/inbox">Open my inbox</Btn><Btn kind="link" to="/plan">Back to my plan</Btn></Actions></>;
+
+  if (step === 'budget' || !ask) {
+    const ev = events.data?.events.find((e) => e.id === (ask?.eventId ?? p.event)) ?? (events.data?.events.length === 1 ? events.data.events[0] : undefined);
+    const start: Ask = ask ?? { eventId: ev?.id ?? '', date: one(p.date) || ev?.date || '', guests: one(p.guests) || (ev ? String(ev.guests) : ''), zip: one(p.zip) || ev?.zip || LAUNCH_ZIP, budget: '', details: '' };
+    const next = (v: Record<string, string>) => {
+      const e = events.data?.events.find((x) => x.id === v.eventId);
+      const a: Ask = { eventId: v.eventId ?? '', date: v.date || e?.date || '', guests: v.guests || String(e?.guests ?? ''), zip: v.zip || e?.zip || '', budget: v.budget, details: v.details.trim() };
+      if (!a.date || !(Number(a.guests) > 0) || !/^\d{5}$/.test(a.zip)) return setErr('Add the date, guest count and ZIP.');
+      if (a.details.length < 10) return setErr('Say a little more about what you need, at least a sentence.');
+      setErr(''); setAsk(a); setStep('fit');
+    };
+    return <>
+      <BackBar to={`/find?category=${category}`} num="01 / 03" />
+      <Title k={`${label} · ${names.join(', ') || '…'}`} t="What’s your budget?" d="We check the date, service area, guest count and budget before a request goes out." />
+      <Form key={ev?.id ?? 'none'} onSubmit={next} action="Check the fit" error={err}>
+        {events.data?.events.length ? <Select t="Which event is this for?" name="eventId" value={start.eventId} options={[['', 'Not one of my events'], ...events.data.events.map((e) => [e.id, `${e.title} · ${fmt(e.date)}`] as [string, string])]} /> : null}
+        <Field t="Date" name="date" type="date" value={start.date} min={addDays(todayCentral(), 1)} />
+        <Field t="Guests" name="guests" value={start.guests} inputMode="numeric" pattern="\d+" />
+        <Field t="Event ZIP" name="zip" value={start.zip} inputMode="numeric" pattern="\d{5}" maxLength={5} />
+        <Field t={`Most you’ll spend on ${label.toLowerCase()} ($)`} name="budget" value={start.budget} inputMode="decimal" pattern="[\d,.]+" />
+        <label className="full">What do you need?<textarea name="details" defaultValue={start.details} maxLength={2000} rows={4} required minLength={10} placeholder="Times, style, anything they should know" /></label>
+      </Form>
+    </>;
+  }
+
+  if (step === 'fit') {
+    const good = res?.filter((r) => r.ok) ?? [];
+    return <>
+      <BackBar onBack={() => setStep('budget')} num="02 / 03" />
+      <Title k={`${label} · ${fmt(ask.date, true)}`} t={!res ? 'Checking the fit…' : good.length ? `${good.length} ${good.length === 1 ? 'business fits.' : 'businesses fit.'}` : 'No fit this time.'} d={!res ? '' : good.length ? 'Choose who gets the request. No one gets your phone or email until you accept a quote.' : 'No request was sent. Change the date, budget or guest count, or pick others.'} />
+      {err ? <Note>{err}</Note> : null}
+      {res ? <Stack>{res.map((r) => r.ok
+        ? <Item key={r.businessId} icon={pick.includes(r.businessId) ? 'check' : 'circle'} className={pick.includes(r.businessId) ? 'pick' : ''} pressed={pick.includes(r.businessId)} onClick={() => setPick((l) => (l.includes(r.businessId) ? l.filter((x) => x !== r.businessId) : [...l, r.businessId]))} t={r.name} d={r.checks.map((c) => c.text).join(' · ')} />
+        : <Detail key={r.businessId} icon="circle" t={`${r.name} · Not a fit`} d={r.checks.filter((c) => !c.ok).map((c) => c.text).join(' · ')} />)}</Stack> : null}
+      <Actions>{good.length ? <Btn disabled={!pick.length} onClick={() => setStep('review')}>{`Review request (${pick.length})`}</Btn> : <Btn onClick={() => setStep('budget')}>Change the details</Btn>}<Btn kind="link" to={`/find?category=${category}`}>Pick others</Btn></Actions>
+    </>;
+  }
+
+  const who = res ? res.filter((r) => pick.includes(r.businessId)).map((r) => r.name) : names;
+  const send = async () => {
+    if (!user) { sessionStorage.setItem(KEY, JSON.stringify({ ids: ids.join(','), ask })); goTo(`/sign-in?next=${encodeURIComponent(`/quote?category=${category}&ids=${ids.join(',')}`)}`); return; }
+    setBusy(true); setErr('');
+    try { const r = await api<{ sent: number }>('/requests', { body: { ...body(ask), businessIds: res ? pick : ids, eventId: ask.eventId || null, details: ask.details } }); sessionStorage.removeItem(KEY); cart.clearCompare(); setSent(r.sent); setStep('sent'); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return <>
+    <BackBar onBack={() => setStep(res ? 'fit' : 'budget')} num="03 / 03" />
+    <Title k={`${label} · Review`} t="Ready to ask?" d={`${who.join(', ')} · ${fmt(ask.date, true)}`} />
+    <Facts rows={[['Businesses', String(who.length)], ['Guests', ask.guests], ['Budget', money(dollarsOf(ask.budget))], ['Contact details', 'Private until you accept']]} />
+    <Note>{ask.details}</Note>
+    {err ? <p className="error" role="alert">{err}</p> : null}
+    <Actions><Btn busy={busy} onClick={send}>{user ? (who.length > 1 ? `Send to ${who.length} businesses` : 'Send request') : 'Sign in to send'}</Btn><Btn kind="link" onClick={() => setStep('budget')}>Edit</Btn></Actions>
+    {!user ? <Note>We’ll email you a sign-in code. Your request waits here until you’re back.</Note> : null}
+  </>;
+}

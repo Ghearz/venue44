@@ -1,3 +1,5 @@
+import { web as onWeb } from '../brand/theme';
+import { Find as KitFind } from '../exp/shop';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -9,7 +11,7 @@ import { tellUs } from '../lib/tellus';
 import { BizCard, PickBar, type Biz } from '../ui/cards';
 import { Btn, Chip, ChipRow, DateField, Empty, Field, Grid, Head, Loading, Page, Problem, Wrap } from '../ui/kit';
 
-export default function Find() {
+function Find() {
   const p = useLocalSearchParams<{ category?: string; q?: string; guests?: string; zip?: string; date?: string; type?: string; n?: string }>();
   const [q, setQ] = useState(p.q ?? ''), [guests, setGuests] = useState(p.guests ?? ''), [zip, setZip] = useState(p.zip ?? LAUNCH_ZIP), [date, setDate] = useState(p.date ?? ''), [page, setPage] = useState(0), [slow, setSlow] = useState({ q, guests, zip });
   useEffect(() => { const t = setTimeout(() => { setSlow({ q, guests, zip }); setPage(0); }, 300); return () => clearTimeout(t); }, [q, guests, zip]);
@@ -37,3 +39,5 @@ export default function Find() {
     </Page>
   );
 }
+
+export default onWeb ? KitFind : Find;

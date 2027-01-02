@@ -162,5 +162,5 @@ const SUB: Record<Role, [string, string][]> = {
   Driver: [['/driver', 'Runs'], ['/driver/pay', 'Pay'], ['/driver/profile', 'Profile']],
 };
 /** The pages that use the kit's look so far. The rest keep their earlier look until they are rebuilt. */
-const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/sign-in$/, /^\/inbox(\/[^/]+)?$/, /^\/driver(\/join|\/pay|\/profile|\/run\/[^/]+)?$/, /^\/business(\/join|\/dashboard|\/bookings|\/items|\/membership|\/profile|\/leads(\/[^/]+)?)?$/];
+const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/find$/, /^\/quote$/, /^\/sign-in$/, /^\/inbox(\/[^/]+)?$/, /^\/driver(\/join|\/pay|\/profile|\/run\/[^/]+)?$/, /^\/business(\/join|\/dashboard|\/bookings|\/items|\/membership|\/profile|\/leads(\/[^/]+)?)?$/];
 export const isKitPath = (path: string) => KIT.some((r) => r.test(path));

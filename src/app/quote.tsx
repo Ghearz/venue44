@@ -1,3 +1,5 @@
+import { web as onWeb } from '../brand/theme';
+import { Quote as KitQuote } from '../exp/shop';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -12,7 +14,7 @@ import { Btn, cents, Check, Choose, DateField, dollars, Empty, Field, Line, Load
 
 type Result = { businessId: string; name: string; ok: boolean; checks: FitCheck[] };
 type Ev = { id: string; title: string; date: string; guests: number; zip: string };
-export default function Quote() {
+function Quote() {
   const p = useLocalSearchParams<{ category: string; ids: string; event?: string }>(), { user } = useSession(), cart = useCart(), a = useAction();
   const ids = useMemo(() => (p.ids ?? '').split(',').filter(Boolean), [p.ids]);
   const biz = useApi<{ businesses: Biz[] }>(ids.length ? `/businesses?ids=${ids.join(',')}` : null), events = useApi<{ events: Ev[] }>(user ? '/events' : null);
@@ -44,3 +46,5 @@ export default function Quote() {
     </Wrap></Page>
   );
 }
+
+export default onWeb ? KitQuote : Quote;
