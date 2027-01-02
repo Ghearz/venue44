@@ -35,8 +35,9 @@ const migrationsFolder = join(here, 'migrations');
 
 const server = new Hono();
 server.use(compress());
+// The live map reads its style, tiles, fonts and icons from OpenFreeMap; nothing else leaves the site.
 const headers = secureHeaders({
-  contentSecurityPolicy: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
+  contentSecurityPolicy: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'", 'https://tiles.openfreemap.org'], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
   strictTransportSecurity: url.startsWith('https') ? 'max-age=31536000' : false, xFrameOptions: 'DENY', referrerPolicy: 'strict-origin-when-cross-origin',
 });
 server.use(headers);
