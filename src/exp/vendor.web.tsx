@@ -63,7 +63,7 @@ export function Intro() {
 
 /* ---------- Listing, three steps ---------- */
 const SAY = { live: ['You’re live.', 'Customers around Frisco can find you now.'], review: ['Ready for review.', 'A person needs to look at the items below. We’ll email you when you’re live.'], waitlist: ['You’re on the waitlist.', 'We’re opening around Frisco first. Your listing stays private until your area opens.'] } as const;
-function Paper({ label, done, pdf, isPrivate, onDone }: { label: string; done: string; pdf: boolean; isPrivate: boolean; onDone: (f: { id: string; url: string; name: string }) => void }) {
+export function Paper({ label, done, pdf, isPrivate, onDone }: { label: string; done: string; pdf: boolean; isPrivate: boolean; onDone: (f: { id: string; url: string; name: string }) => void }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const pick = async () => { setErr(''); try { const f = await choose(pdf); if (!f) return; setBusy(true); if (isPrivate) f.append('private', '1'); onDone(await api<{ id: string; url: string; name: string }>('/files', { body: f })); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); } };
   return <button type="button" className="item" onClick={pick} disabled={busy} aria-busy={busy || undefined}><Icon k={done ? 'check' : 'photo'} size={22} /><span><strong>{label}</strong><small>{err || (busy ? 'Uploading…' : done || (isPrivate ? 'Photo or PDF. Only Venue 44 staff can open it.' : 'Use only photos you have the right to share.'))}</small></span><Icon k="right" size={17} /></button>;
@@ -268,7 +268,7 @@ export function Bookings() {
 /* ---------- Inventory ---------- */
 const freshItem: It = { name: '', category: ITEM_CATEGORIES[0], description: '', priceCents: 0, unit: 'each', quantity: 1, bufferHours: 2, photo: '', active: true };
 export function Items() {
-  const { ready, user, has } = useMine(), { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { ready, user, has } = useMine(), { meta } = useSession(), { edit } = useLocalSearchParams<{ edit?: string }>();
   const list = useApi<{ items: It[]; limit: number | null; ridesVerified: boolean }>(has ? '/business/items' : null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [photo, setPhoto] = useState<string | null>(null);
   const e = edit === 'new' ? freshItem : list.data?.items.find((i) => i.id === edit);
   useScreen(edit ? `item-${edit}` : 'items', ready && (!has || Boolean(list.data || list.error)));
@@ -301,12 +301,13 @@ export function Items() {
       {ride(e.category) ? <Note>Bounce houses need a state sticker, a current inspection and insurance. Customers can book once we’ve checked them.</Note> : null}
     </>;
   }
-  const active = list.data.items.filter((i) => i.active).length;
+  const active = list.data.items.filter((i) => i.active).length, payOff = !meta.paymentsOn && !meta.testPayments;
   return <>
     <BackBar to="/business/dashboard" num="Business · Inventory" />
     <Title k="Inventory" t={list.data.items.length ? 'Show your stock.' : 'Nothing listed yet.'} d={`${active} listed${list.data.limit ? ` of ${list.data.limit} on your plan` : ''}. Customers only see what’s shown and in stock.`} />
     <Stack>{list.data.items.map((i) => <Item key={i.id} to={`/business/items?edit=${i.id}`} icon="chair" t={i.name} d={`${money(i.priceCents)} ${i.unit} · ${i.quantity} in stock${!i.active ? ' · Hidden' : ride(i.category) ? ' · Waiting for our safety check' : ''}`} />)}</Stack>
     <Actions><Btn icon="plus" to="/business/items?edit=new">Add an item</Btn><Btn kind="link" to="/business/membership">Compare plans</Btn></Actions>
+    {payOff ? <Note>Your items show on Rentals once online payments open. Until then customers find you under Vendors and ask you for a quote.</Note> : null}
   </>;
 }
 

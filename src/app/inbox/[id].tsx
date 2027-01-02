@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Thread as KitThread } from '../../exp/work';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
@@ -13,7 +15,7 @@ import { Report } from '../../ui/report';
 import { LEAD } from './index';
 
 type Lead = { id: string; side: 'customer' | 'business'; status: string; checks: FitCheck[]; quoteCents: number | null; quoteNote: string; request: { category: string; details: string; date: string; guests: number; zip: string; city: string; budgetCents: number }; business: { name: string; slug: string }; customer: { name: string; email?: string; phone?: string } | null; canReview: boolean; messages: { id: string; body: string; mine: boolean; createdAt: string }[] };
-export default function Thread() {
+function Thread() {
   const { id } = useLocalSearchParams<{ id: string }>(), a = useAction(), wide = useWide();
   const { data: l, error, reload } = useApi<Lead>(id ? `/leads/${id}` : null);
   const [text, setText] = useState(''), [price, setPrice] = useState(''), [note, setNote] = useState(''), [sheet, setSheet] = useState<'' | 'accept' | 'decline' | 'block' | 'fake'>('');
@@ -56,3 +58,5 @@ export default function Thread() {
     </Page>
   );
 }
+
+export default onWeb ? KitThread : Thread;

@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { DriverPay as KitPay } from '../../exp/work';
 import { Linking, useWindowDimensions, View } from 'react-native';
 import { c, web } from '../../brand/theme';
 import { api, useAction, useApi } from '../../lib/api';
@@ -17,4 +19,6 @@ function Money({ d }: { d: Me }) {
     </Split></Wrap>
   </Page>;
 }
-export default function DriverPay() { return <WithDriver>{(d) => <Money d={d} />}</WithDriver>; }
+function DriverPay() { return <WithDriver>{(d) => <Money d={d} />}</WithDriver>; }
+
+export default onWeb ? KitPay : DriverPay;

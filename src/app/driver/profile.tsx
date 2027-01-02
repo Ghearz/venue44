@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { DriverProfile as KitDriverProfile } from '../../exp/work';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api, useAction } from '../../lib/api';
@@ -13,4 +15,6 @@ function Edit({ me }: { me: Me }) {
       <View style={{ gap: 32 }}><DriverFields d={d} set={set} /></View><View style={{ gap: 24 }}><T v="h2">Your papers</T><DriverPapers d={d} set={set} /></View>
     </Split></Wrap></Page>;
 }
-export default function DriverProfile() { return <WithDriver>{(me) => <Edit key={me.id} me={me} />}</WithDriver>; }
+function DriverProfile() { return <WithDriver>{(me) => <Edit key={me.id} me={me} />}</WithDriver>; }
+
+export default onWeb ? KitDriverProfile : DriverProfile;

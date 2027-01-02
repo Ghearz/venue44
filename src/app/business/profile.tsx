@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Profile as KitProfile } from '../../exp/work';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api, useAction } from '../../lib/api';
@@ -14,4 +16,6 @@ function Edit({ b }: { b: Mine }) {
     <View style={{ gap: 20 }}><Basics {...p} /></View><Line /><View style={{ gap: 16 }}><T v="h2">Photos</T><Photos {...p} tier={b.tier} /></View><Line /><View style={{ gap: 16 }}><T v="h2">Jobs you take</T><Fit {...p} /></View><Line /><View style={{ gap: 28 }}><More {...p} tier={b.tier} /></View><Line /><View style={{ gap: 16 }}><T v="h2">Paperwork</T><Papers {...p} /></View>{a.error ? <Notice tone="bad">{a.error}</Notice> : null}{save}
   </Split></Wrap></Page>;
 }
-export default function Profile() { return <WithBusiness>{(b) => <Edit key={b.id} b={b} />}</WithBusiness>; }
+function Profile() { return <WithBusiness>{(b) => <Edit key={b.id} b={b} />}</WithBusiness>; }
+
+export default onWeb ? KitProfile : Profile;

@@ -5,6 +5,7 @@ import { api, useApi, type ApiError } from '../lib/api';
 import { useSession } from '../lib/session';
 import { counted, VEHICLES, vehicleLabel, nextStep } from '../shared/driving';
 import { dayName, hmFull } from '../ui/day';
+import { todayCentral } from '../shared/rules';
 import { choose } from '../ui/upload';
 import { useLive } from '../ui/live';
 import { LiveMap } from '../ui/livemap';
@@ -21,7 +22,7 @@ const miles = (r: Run) => `${Math.max(1, Math.round(r.miles * 10) / 10)} mi`;
 const stateWord = (r: Run) => r.status === 'open' ? 'Run posted' : r.status === 'taken' ? 'Driver assigned' : r.status === 'loaded' ? (r.leg === 'out' ? 'Loaded · on the way' : 'Loaded · heading back') : r.status === 'arrived' ? (r.leg === 'out' ? 'Arrived · photo due' : 'Arrived · load up') : r.status === 'done' ? (r.leg === 'out' ? 'Photo received' : 'Returned to the shop') : 'Not finished';
 
 /** The bar on every driver screen: where you are, and the sunlight switch. */
-function Bar({ label = 'Frisco · Pilot' }: { label?: string }) {
+export function Bar({ label = 'Frisco · Pilot' }: { label?: string }) {
   const f = useFrame();
   return <div className="bar"><span className="num">{label}</span><Btn kind="link" icon="sun" onClick={() => f.setSun(!f.sun)}>{f.sun ? 'Standard' : 'Sunlight'}</Btn></div>;
 }
@@ -60,7 +61,7 @@ export function Runs() {
 
 /* ---------- Sign-up ---------- */
 const SAY = { live: ['You’re ready to drive.', 'Take your first run whenever one suits you.'], review: ['Almost there.', 'A person checks your papers. We’ll email you when you can take runs.'], waitlist: ['You’re on the waiting list.', 'We’re opening around Frisco first. Your details are saved for when we reach you.'] } as const;
-function Paper({ label, done, onDone }: { label: string; done: boolean; onDone: (id: string) => void }) {
+export function Paper({ label, done, onDone }: { label: string; done: boolean; onDone: (id: string) => void }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [name, setName] = useState('');
   const pick = async () => { setErr(''); try { const f = await choose(true); if (!f) return; setBusy(true); f.append('private', '1'); const r = await api<{ id: string; name: string }>('/files', { body: f }); setName(r.name); onDone(r.id); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); } };
   return <button type="button" className="item" onClick={pick} disabled={busy} aria-busy={busy || undefined}><Icon k={done ? 'check' : 'photo'} size={22} /><span><strong>{label}</strong><small>{err || (busy ? 'Uploading…' : done ? `${name || 'Received'} · Only Venue 44 staff can open it` : 'Photo or PDF. Only Venue 44 staff can open it.')}</small></span><Icon k="right" size={17} /></button>;
@@ -100,9 +101,9 @@ export function Join() {
       <Paper label="Driver’s license" done={Boolean(d.licenseDocId)} onDone={(id) => setD((o) => ({ ...o, licenseDocId: id }))} />
       <Paper label="Vehicle insurance card" done={Boolean(d.insuranceDocId)} onDone={(id) => setD((o) => ({ ...o, insuranceDocId: id }))} />
     </Stack>
-    {d.insuranceDocId ? <div className="fields"><label className="full">Insurance ends on<input type="date" defaultValue={d.insuranceExpires ?? ''} onChange={(e) => setD((o) => ({ ...o, insuranceExpires: e.target.value || null }))} /></label></div> : null}
+    {d.insuranceDocId ? <div className="fields"><label className="full">The date your insurance ends<input type="date" min={todayCentral()} defaultValue={d.insuranceExpires ?? ''} onChange={(e) => setD((o) => ({ ...o, insuranceExpires: e.target.value || null }))} /></label></div> : null}
     <Err>{err}</Err>
-    <Actions><Btn busy={busy} onClick={finish}>Finish sign-up</Btn><Btn kind="link" onClick={() => setStep(0)}>Back</Btn></Actions>
+    <Actions><Btn busy={busy} disabled={Boolean(d.insuranceDocId && !d.insuranceExpires)} onClick={finish}>{d.insuranceDocId && !d.insuranceExpires ? 'Add the insurance end date' : 'Finish sign-up'}</Btn><Btn kind="link" onClick={() => setStep(0)}>Back</Btn></Actions>
     <Note>{meta.testPayments ? 'Test mode: you can skip the papers and add them later.' : 'You can also finish now and add papers from your profile. Runs open once they are checked.'} Payouts need a Stripe account, which opens when payments are switched on.</Note>
   </>;
 }
