@@ -5,3 +5,5 @@ export const PrintList = () => null;
 export const PrintProduct = () => null;
 export const Account = () => null;
 export const BusinessPage = () => null;
+export const Rentals = () => null;
+export const Rental = () => null;

@@ -6,7 +6,7 @@ import { api, setToken, useApi } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useSession } from '../lib/session';
 import { tellUs } from '../lib/tellus';
-import { CATEGORIES, categoryLabel, DESIGN_FEE, LAUNCH_ZIP, PROFILE_FACTS, type CategoryId } from '../shared/catalog';
+import { CATEGORIES, categoryLabel, DESIGN_FEE, ITEM_CATEGORIES, LAUNCH_ZIP, PROFILE_FACTS, type CategoryId } from '../shared/catalog';
 import { addDays, todayCentral, type FitCheck } from '../shared/rules';
 import { fromPrice, type Biz } from '../ui/cards';
 import { Report } from '../ui/report';
@@ -255,5 +255,57 @@ export function BusinessPage() {
     <div className="eyebrow" style={{ marginTop: 30 }}>What customers said</div>
     {b.said.length ? <Stack>{b.said.map((r) => <Detail key={r.id} icon="quote" t={`${r.author} · ${r.rating} out of 5`} d={r.body} />)}</Stack> : <Note>No reviews yet. Only customers who booked here can leave one.</Note>}
     <div style={{ marginTop: 20 }}><Report kind="business" id={b.id} label="Report this business" /></div>
+  </>;
+}
+
+/* ---------- Rentals ---------- */
+type RentItem = { id: string; businessId: string; name: string; category: string; description: string; priceCents: number; unit: string; quantity: number; photo: string; businessName: string; businessSlug: string; bookable: boolean; isSample?: boolean };
+export function Rentals() {
+  const p = useLocalSearchParams<{ category?: string; q?: string; guests?: string; date?: string; type?: string; zip?: string; page?: string }>(), page = Number(p.page) || 0;
+  const query = new URLSearchParams({ page: String(page), ...(p.category ? { category: String(p.category) } : {}), ...(p.q ? { q: String(p.q) } : {}) });
+  const { data, error, loading } = useApi<{ items: RentItem[]; more: boolean }>(`/items?${query}`);
+  useScreen(`rentals-${p.category ?? ''}`, Boolean(data || error));
+  const list = data?.items ?? [];
+  return <>
+    <BackBar to="/plan" num={p.category ? String(p.category) : 'Everything'} />
+    <Title k="Rentals" t={p.category ? `${p.category}.` : 'Rent what you need.'} d="Chairs, tables, tents and more from shops near you, delivered and picked up." />
+    <Form key={String(query)} id="search" onSubmit={(v) => router.setParams({ category: v.category, q: v.q.trim(), page: '' })} action="Search">
+      <Select t="What you need" name="category" value={p.category ?? ''} options={[['', 'Everything'], ...ITEM_CATEGORIES.map((x) => [x, x] as [string, string])]} />
+      <Field t="Search rentals" name="q" value={p.q ?? ''} required={false} placeholder="Chairs, tents, photo booth" full />
+    </Form>
+    {error ? <Note>{error.message}</Note> : !data ? <Note>Looking…</Note> : list.length ? <div style={{ opacity: loading ? 0.5 : 1 }}>
+      <Stack>{list.map((i) => <Item key={i.id} to={`/rentals/${i.id}${p.guests ? `?guests=${p.guests}` : ''}`} icon="chair" t={`${i.name} · ${money(i.priceCents)} ${i.unit}`} d={[i.businessName, `${i.quantity} in stock`, i.isSample ? 'Sample' : ''].filter(Boolean).join(' · ')} />)}</Stack>
+      <Actions>{page > 0 ? <Btn kind="secondary" onClick={() => router.setParams({ page: String(page - 1) })}>Previous</Btn> : null}{data.more ? <Btn kind="secondary" onClick={() => router.setParams({ page: String(page + 1) })}>More</Btn> : null}</Actions>
+    </div> : <>
+      <Note>No shop near you has listed this for online booking yet. Tell us what you need and we’ll find it, or ask rental shops for a quote.</Note>
+      <Actions><Btn to={`/start?${tellUs({ need: 'rentals', type: p.type, date: p.date, guests: p.guests, zip: p.zip })}`}>Tell us what you need</Btn><Btn kind="link" to="/find?category=rentals">See rental shops</Btn></Actions>
+    </>}
+  </>;
+}
+export function Rental() {
+  const { id, guests } = useLocalSearchParams<{ id: string; guests?: string }>(), cart = useCart(), w = cart.window;
+  const { data: i, error } = useApi<RentItem & { city: string; insured: boolean; offersDelivery: boolean; offersPickup: boolean; deliveryFeeCents: number; left: number | null }>(id ? `/items/${id}${w?.date ? `?${new URLSearchParams(w)}` : ''}` : null);
+  const [added, setAdded] = useState(0), [err, setErr] = useState('');
+  useScreen(`rental-${id}`, Boolean(i || error));
+  if (error && !i) return <><BackBar to="/rentals" /><Title k="Rentals" t="We can’t find that item." d={error.message} /></>;
+  if (!i) return <div className="loading"><Title k="Rentals" t="One moment" /></div>;
+  const party = Number(guests) || 0, need = i.category !== 'Tables and chairs' || !party ? 1 : /chair/i.test(i.name) ? party : /table/i.test(i.name) ? Math.ceil(party / 8) : 1;
+  const inCart = cart.rentals.find((r) => r.itemId === i.id)?.quantity ?? 0, left = i.left == null ? i.quantity : i.left;
+  const add = (v: Record<string, string>) => { const q = Number(v.q) || 0; if (q < 1) return setErr('Pick how many.'); if (q + inCart > left) return setErr(`${i.businessName} has ${Math.max(0, left - inCart)}${inCart ? ' more' : ''} for your dates.`); setErr(''); cart.setQuantity(i.id, q, true); setAdded(q); };
+  return <>
+    <BackBar to={`/b/${i.businessSlug}`} num={i.category} />
+    <Title k={`${i.businessName} · ${i.city}`} t={i.name} d={i.description} />
+    {i.photo ? <img src={i.photo} alt={i.name} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'contain', background: '#fff', borderRadius: 19, marginTop: 20, display: 'block' }} /> : null}
+    <Facts rows={[['Price', `${money(i.priceCents)} ${i.unit}`], ['Stock', i.left == null ? `${i.quantity} in stock` : left > 0 ? `${left} free for your dates` : 'All booked for your dates'], ['Getting it', i.offersDelivery ? `Delivery ${i.deliveryFeeCents ? money(i.deliveryFeeCents) : 'free'}${i.offersPickup ? ' or pickup' : ''}` : 'Pickup only'], ...(i.insured || i.isSample ? [['On file', [i.insured && 'Insurance on file', i.isSample && 'Sample listing'].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
+    {i.bookable ? <>
+      <Form onSubmit={add} action={added ? `Added ${added}. Add more` : 'Add to cart'} error={err} back={inCart || added ? '/cart' : undefined} backText="View cart">
+        <Field t="How many" name="q" type="number" value={Math.max(1, Math.min(need, left))} min={1} max={i.quantity} full />
+      </Form>
+      <Note>You pay now, and the shop has 24 hours to accept. If it says no or doesn’t answer in time, you get your money back.</Note>
+    </> : <>
+      <Note>This can’t be booked online yet. Ask {i.businessName} for a quote instead.</Note>
+      <Actions><Btn to={`/quote?category=rentals&ids=${i.businessId}${party ? `&guests=${party}` : ''}`}>Ask for a quote</Btn><Btn kind="link" to={`/b/${i.businessSlug}`}>See the shop</Btn></Actions>
+    </>}
+    <div style={{ marginTop: 20 }}><Report kind="item" id={i.id} label="Report this listing" /></div>
   </>;
 }

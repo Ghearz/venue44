@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Rentals as KitRentals } from '../../exp/shop';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -9,7 +11,7 @@ import { Btn, Chip, ChipRow, Empty, Field, Grid, Head, Loading, Page, Problem, R
 import { WhenFields } from '../../ui/when';
 import { tellUs } from '../../lib/tellus';
 
-export default function Rentals() {
+function Rentals() {
   const p = useLocalSearchParams<{ category?: string; guests?: string; date?: string; type?: string; zip?: string }>(), wide = useWide(), cart = useCart();
   const [q, setQ] = useState(''), [slow, setSlow] = useState(''), [page, setPage] = useState(0);
   useEffect(() => { const t = setTimeout(() => { setSlow(q.trim()); setPage(0); }, 300); return () => clearTimeout(t); }, [q]);
@@ -26,3 +28,5 @@ export default function Rentals() {
     </Page>
   );
 }
+
+export default onWeb ? KitRentals : Rentals;

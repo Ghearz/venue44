@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Rental as KitRental } from '../../exp/shop';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -10,7 +12,7 @@ import { Btn, Go, Loading, Notice, Page, Photo, Problem, Row, Stepper, T, useWid
 import { Report } from '../../ui/report';
 import { WhenFields } from '../../ui/when';
 
-export default function Rental() {
+function Rental() {
   const { id, guests } = useLocalSearchParams<{ id: string; guests?: string }>(), wide = useWide(), cart = useCart(), w = cart.window;
   const { data: i, error, reload } = useApi<Item & { city: string; insured: boolean; offersDelivery: boolean; offersPickup: boolean; deliveryFeeCents: number; left: number | null }>(id ? `/items/${id}${w?.date ? `?${new URLSearchParams(w)}` : ''}` : null);
   const [own, setQ] = useState<number | null>(null), [added, setAdded] = useState(false);
@@ -35,3 +37,5 @@ export default function Rental() {
     </View></Page>
   );
 }
+
+export default onWeb ? KitRental : Rental;
