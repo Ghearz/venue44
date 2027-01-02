@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { BusinessPage as KitBusinessPage } from '../../exp/shop';
 import { useLocalSearchParams } from 'expo-router';
 import { Linking, ScrollView, View } from 'react-native';
 import { c } from '../../brand/theme';
@@ -10,7 +12,7 @@ import { Btn, Grid, Line, Loading, Notice, Page, Pair, Panel, Photo, Problem, Ro
 import { Report } from '../../ui/report';
 
 type Full = Biz & { about: string; photos: string[]; facts: Record<string, string>; radiusMiles: number; minGuests: number | null; website: string; live: boolean; mine: boolean; offersDelivery: boolean; offersPickup: boolean; deliveryFeeCents: number; items: Item[]; said: { id: string; rating: number; body: string; author: string; createdAt: string }[] };
-export default function Business() {
+function Business() {
   const { slug } = useLocalSearchParams<{ slug: string }>(), wide = useWide(), pad = useEdge(), { user, favorites, toggleFavorite } = useSession();
   const { data: b, error, reload } = useApi<Full>(slug ? `/businesses/${slug}?zip=${LAUNCH_ZIP}` : null);
   if (error && !b) return <Page><Problem error={error} retry={reload} /></Page>;
@@ -48,3 +50,5 @@ export default function Business() {
     </Page>
   );
 }
+
+export default onWeb ? KitBusinessPage : Business;

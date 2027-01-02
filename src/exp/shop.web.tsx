@@ -6,9 +6,10 @@ import { api, setToken, useApi } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useSession } from '../lib/session';
 import { tellUs } from '../lib/tellus';
-import { CATEGORIES, categoryLabel, DESIGN_FEE, LAUNCH_ZIP } from '../shared/catalog';
+import { CATEGORIES, categoryLabel, DESIGN_FEE, LAUNCH_ZIP, PROFILE_FACTS, type CategoryId } from '../shared/catalog';
 import { addDays, todayCentral, type FitCheck } from '../shared/rules';
-import type { Biz } from '../ui/cards';
+import { fromPrice, type Biz } from '../ui/cards';
+import { Report } from '../ui/report';
 import { useScreen } from './frame.web';
 import { Paper } from './vendor.web';
 import { Actions, BackBar, Btn, Detail, Facts, Field, fmt, Form, goTo, Item, money, Note, Select, Stack, Title } from './ui.web';
@@ -220,5 +221,39 @@ export function Account() {
     <div className="eyebrow" style={{ marginTop: 30 }}>Saved businesses</div>
     {favorites.length && saved.data ? <Stack>{saved.data.businesses.map((b) => <Item key={b.id} to={`/b/${b.slug}`} icon="Vendor" t={b.name} d={[categoryLabel(b.category), about(b)].filter(Boolean).join(' · ')} />)}</Stack> : <Note>Tap “Save” on a business to keep it here.</Note>}
     <Actions><Btn kind="secondary" icon={false} onClick={() => void signOut().then(() => goTo('/', 'replace'))}>Sign out</Btn><Btn kind="link" to="/account?part=delete">Delete my account</Btn></Actions>
+  </>;
+}
+
+/* ---------- A business's own page ---------- */
+type Full = Biz & { about: string; photos: string[]; facts: Record<string, string>; radiusMiles: number; minGuests: number | null; website: string; live: boolean; mine: boolean; offersDelivery: boolean; offersPickup: boolean; deliveryFeeCents: number; items: { id: string; name: string; priceCents: number; unit: string; photo: string; quantity: number }[]; said: { id: string; rating: number; body: string; author: string; createdAt: string }[] };
+export function BusinessPage() {
+  const { slug } = useLocalSearchParams<{ slug: string }>(), { user, favorites, toggleFavorite } = useSession();
+  const { data: b, error } = useApi<Full>(slug ? `/businesses/${slug}?zip=${LAUNCH_ZIP}` : null);
+  useScreen(`biz-${slug}`, Boolean(b || error));
+  if (error && !b) return <><BackBar to="/find" /><Title k="Business" t="We can’t find that page." d={error.message} /><Actions><Btn to="/find">Find vendors</Btn></Actions></>;
+  if (!b) return <div className="loading"><Title k="Business" t="One moment" /></div>;
+  const facts = (PROFILE_FACTS[b.category as CategoryId] ?? []).filter((k) => b.facts[k]).map((k) => [k, b.facts[k]] as [string, string]), saved = favorites.includes(b.id);
+  const size = b.minGuests || b.maxGuests ? `${b.minGuests ? `${b.minGuests} to ` : 'Up to '}${b.maxGuests ?? 'any number of'} guests` : 'Any size';
+  const badges = [b.insured && 'Insurance on file', b.featured && 'Featured', b.isSample && 'Sample listing'].filter(Boolean).join(' · ');
+  return <>
+    <BackBar to={`/find?category=${b.category}`} num={categoryLabel(b.category)} />
+    <Title k={`${categoryLabel(b.category)} in ${b.city}`} t={b.name} d={b.tagline} />
+    {!b.live ? <Note>Only you can see this page. It goes live once every check has passed.</Note> : null}
+    {b.photo ? <img src={b.photo} alt={`Photo from ${b.name}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 19, marginTop: 20, display: 'block' }} /> : null}
+    <Facts rows={[['Price', fromPrice(b)], ['Party size', size], ...(b.category === 'spaces' ? [] : [['Travels', `Up to ${b.radiusMiles} miles from ${b.city}`] as [string, string]]), ...(b.rating ? [['Reviews', `${b.rating.toFixed(1)} out of 5 from ${b.reviews}`] as [string, string]] : []), ...(badges ? [['On file', badges] as [string, string]] : [])]} />
+    <Actions>
+      <Btn to={`/quote?category=${b.category}&ids=${b.id}`}>Ask for a quote</Btn>
+      {user ? <Btn kind="secondary" icon={false} onClick={() => toggleFavorite(b.id)}>{saved ? 'Saved' : 'Save for later'}</Btn> : null}
+      {b.website ? <a className="btn link" href={b.website} target="_blank" rel="noopener noreferrer">Their website</a> : null}
+    </Actions>
+    {b.about ? <p style={{ marginTop: 24 }}>{b.about}</p> : null}
+    {facts.length ? <><div className="eyebrow" style={{ marginTop: 30 }}>Good to know</div><Facts rows={facts} /></> : null}
+    {b.photos.length > 1 ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(120px,1fr))', gap: 8, marginTop: 20 }}>{b.photos.map((p, i) => <img key={p} src={p} alt={`Photo ${i + 1} from ${b.name}`} loading="lazy" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 14, display: 'block' }} />)}</div> : null}
+    {b.items.length ? <><div className="eyebrow" style={{ marginTop: 30 }}>Rent from {b.name}</div>
+      <Stack>{b.items.map((i) => <Item key={i.id} to={`/rentals/${i.id}`} icon="chair" t={`${i.name} · ${money(i.priceCents)} ${i.unit}`} d={`${i.quantity} in stock`} />)}</Stack>
+      <Note>{b.offersDelivery ? `Delivery ${b.deliveryFeeCents ? money(b.deliveryFeeCents) : 'is free'}` : 'Pickup only'}{b.offersDelivery && b.offersPickup ? ', or pick it up yourself.' : '.'}</Note></> : null}
+    <div className="eyebrow" style={{ marginTop: 30 }}>What customers said</div>
+    {b.said.length ? <Stack>{b.said.map((r) => <Detail key={r.id} icon="quote" t={`${r.author} · ${r.rating} out of 5`} d={r.body} />)}</Stack> : <Note>No reviews yet. Only customers who booked here can leave one.</Note>}
+    <div style={{ marginTop: 20 }}><Report kind="business" id={b.id} label="Report this business" /></div>
   </>;
 }
