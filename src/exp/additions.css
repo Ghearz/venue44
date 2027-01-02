@@ -86,3 +86,15 @@ html.v44-doc #root { display: block; height: auto; }
   .v44 :is(button, a):is(.primary, .secondary)::before, .v44 :is(button, a):is(.primary, .secondary)::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .v44 :is(button, a):is(.primary, .secondary), .v44 :is(button, a).primary > svg:last-child { transition: none; } }
+
+/* ---------- Pages not yet rebuilt in the kit's look ----------
+   They sit full width under the kit's header, with the side's own pages in a quiet second row. */
+.v44 nav.sub { position: static; transform: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 0 0 12px; background: none; border: 0; border-radius: 0; }
+.v44 nav.sub::-webkit-scrollbar { display: none; }
+.v44 nav.sub a { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--muted); }
+.v44 nav.sub a[aria-current=page] { background: var(--ink); color: #fff; }
+.v44 nav.sub .count { min-width: 20px; height: 20px; border-radius: 10px; background: #daad83; color: var(--ink); font-size: 11px; display: inline-grid; place-items: center; padding: 0 5px; }
+.v44.has-page { min-height: 0; }
+.v44-page { width: 100%; box-sizing: border-box; max-width: 2100px; margin: 0 auto; padding: 0 clamp(16px, 2vw, 40px) 16px; display: flex; flex-direction: column; min-height: calc(100vh - 150px); }
+.v44-page > div { flex: 1; display: flex; flex-direction: column; border-radius: 38px; overflow: hidden; }
+@media (max-width: 760px) { .v44-page { padding: 0 10px 10px; min-height: calc(100svh - 185px); } .v44-page > div { border-radius: 25px; } .v44 nav.sub { padding-bottom: 8px; } }

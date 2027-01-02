@@ -6,6 +6,7 @@ import { usePathname, useGlobalSearchParams } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from '../lib/session';
+import { useCart } from '../lib/cart';
 import logo from './logo';
 import { A, Icon, goTo } from './ui.web';
 import './exp.css';
@@ -35,10 +36,10 @@ export function useScreen(kind: string, ready = true, signature = false, active 
 export function usePhoto(p: Photo | undefined) { const f = useFrame(); useEffect(() => { if (p) f.photo(p); }, [p]); }
 export const Gallery = ({ children }: { children: ReactNode }) => { const g = useFrame().gallery; return g ? createPortal(children, g) : null; };
 
-export function Frame({ children }: { children: ReactNode }) {
+export function Frame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const path = usePathname(), params = useGlobalSearchParams(), { user, business, driver, meta } = useSession();
   const key = path + '?' + new URLSearchParams(Object.entries(params).filter(([k]) => !k.startsWith('__')).map(([k, v]) => [k, String(v)])).toString();
-  const role = roleOf(path), start = path === '/';
+  const role = roleOf(path), start = path === '/', cart = useCart();
   const root = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null), lens = useRef<HTMLDivElement>(null), scene = useRef<HTMLDivElement>(null), sel = useRef<HTMLSpanElement>(null), nav = useRef<HTMLElement>(null);
   const [gallery, setGallery] = useState<HTMLElement | null>(null);
   const reduced = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -74,7 +75,7 @@ export function Frame({ children }: { children: ReactNode }) {
 
   // show(): runs once per screen, when its content is in.
   useLayoutEffect(() => {
-    const l = lens.current, p = panel.current; if (!l || !p) return;
+    const l = lens.current, p = panel.current; if (!l || !p || wide) return;
     if (screen.key !== key || !screen.ready) { pending.current = shown.current.key !== '' && !shown.current.first ? true : pending.current; return; }
     if (shown.current.key === key && shown.current.kind === screen.kind) { place(); return; }
     const first = shown.current.first, from = shown.current.kind;
@@ -116,7 +117,7 @@ export function Frame({ children }: { children: ReactNode }) {
   const api: FrameApi = { sun, setSun, ready, photo, still, gallery, status: setStatus, bump };
   return (
     <Ctx.Provider value={api}>
-      <div ref={root} className={`v44${start ? ' start' : ''}${still ? ' still' : ''}${sun && role === 'Driver' ? ' sun' : ''}`} data-role={role}>
+      <div ref={root} className={`v44${wide ? ' has-page' : ''}${start ? ' start' : ''}${still ? ' still' : ''}${sun && role === 'Driver' ? ' sun' : ''}`} data-role={role}>
         <header>
           <A to="/" className="btn logo" label="Venue 44 home"><span dangerouslySetInnerHTML={{ __html: logo }} style={{ display: 'contents' }} /></A>
           <nav ref={nav} aria-label="Choose a side"><span id="selector" ref={sel} />{sides.map(([r, to]) => <button key={r} type="button" aria-pressed={r === role} data-role={r} onClick={() => goTo(to)}><Icon k={r} size={18} />{r}</button>)}</nav>
@@ -126,18 +127,27 @@ export function Frame({ children }: { children: ReactNode }) {
             <A to={user ? '/account' : '/sign-in'} className="btn iconbtn" label={user ? 'Your account' : 'Sign in'}><Icon k="person" size={18} /></A>
           </div>
         </header>
-        <main>
+        {wide ? <nav className="sub" aria-label="This side">{(SUB[role] ?? []).map(([to, label]) => <A key={to} to={to} current={path === to || (to !== '/' && path.startsWith(to + '/'))}>{label}{to === '/cart' && cart.count ? <b className="count">{cart.count}</b> : null}</A>)}</nav> : null}
+        {wide ? null : <main>
           <div id="scene" ref={scene} aria-hidden="true" />
           <div id="lens" ref={lens} />
           <section id="panel" ref={panel} tabIndex={-1} aria-labelledby="title" aria-busy={!screen.ready || undefined} data-pending={!screen.ready && !slow && !shown.current.first ? '' : undefined}>{children}</section>
           <div id="gallery" ref={setGallery} />
-        </main>
-        <footer><span id="status" role="status">{statusText || 'Venue 44 · Frisco, Texas'}</span><span className="links">{meta.paymentsOn ? null : <span>Online payments aren’t switched on yet</span>}<A to="/legal/terms">Terms</A><A to="/legal/privacy">Privacy</A></span></footer>
+        </main>}
+        {wide ? null : <footer><span id="status" role="status">{statusText || 'Venue 44 · Frisco, Texas'}</span><span className="links">{meta.paymentsOn ? null : <span>Online payments aren’t switched on yet</span>}{role === 'Host' && !wide ? <><A to="/rentals">Rentals</A><A to="/find">Find vendors</A><A to="/print">Print</A></> : null}<A to="/legal/terms">Terms</A><A to="/legal/privacy">Privacy</A></span></footer>}
       </div>
+      {/* Pages not yet rebuilt sit outside the kit's stylesheet, so its element rules can't reach them. */}
+      {wide ? <div className="v44-page">{children}</div> : null}
     </Ctx.Provider>
   );
 }
 
+/** Each side's own pages, as a second row under the header on pages not yet rebuilt in the kit's look. */
+const SUB: Record<Role, [string, string][]> = {
+  Host: [['/plan', 'My plans'], ['/find', 'Find vendors'], ['/rentals', 'Rentals'], ['/print', 'Print'], ['/orders', 'Orders'], ['/inbox', 'Inbox'], ['/cart', 'Cart']],
+  Vendor: [['/business/dashboard', 'Desk'], ['/business/leads', 'Requests'], ['/business/bookings', 'Bookings'], ['/business/items', 'Inventory'], ['/business/profile', 'Profile'], ['/inbox', 'Inbox']],
+  Driver: [['/driver', 'Runs'], ['/driver/pay', 'Pay'], ['/driver/profile', 'Profile']],
+};
 /** The pages that use the kit's look so far. The rest keep their earlier look until they are rebuilt. */
 const KIT = [/^\/$/, /^\/plan(\/.*)?$/, /^\/sign-in$/, /^\/driver(\/join|\/run\/[^/]+)?$/, /^\/business(\/join|\/dashboard|\/bookings|\/items|\/membership)?$/];
 export const isKitPath = (path: string) => KIT.some((r) => r.test(path));

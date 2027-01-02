@@ -25,7 +25,7 @@ export default function Layout() {
   if (!ready && !(web && kit)) return <View style={{ flex: 1, backgroundColor: c.deep }} />;
   return (
     <SafeAreaProvider><SessionProvider><CartProvider>
-      {web && kit ? <Frame><Slot /></Frame> : <>
+      {web ? <Frame wide={!kit}>{kit ? <Slot /> : <View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper }, animation: 'none', title: 'Venue 44' }} /></View>}</Frame> : <>
       <StatusBar style="light" />
       <View style={{ flex: 1, backgroundColor: c.deep }}>
         <Header />
