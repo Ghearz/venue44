@@ -1,6 +1,7 @@
 /* The design kit's page frame for the website: header with the role selector, the glass panel over a photo, and the footer.
    The motion is the kit's app.js, value for value: a FLIP of the glass shell only (text keeps its natural size),
-   the rows rising in on a stagger, the 0.46 s role pill, the 1.55 s photo settle The logo is shown as supplied, with no draw-in. */
+   the rows rising in on a stagger, the 0.46 s role pill, the 1.55 s photo settle, and the kit's once-per-visit paint sweep over the logo's brush. The logo itself is the
+   supplied artwork, unchanged; its boxed 44 never draws itself in, it fades in once the brush is down. */
 import { gsap } from 'gsap';
 import { usePathname, useGlobalSearchParams } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -70,6 +71,18 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
   // A change inside the same screen (a ticked task) keeps still, like the kit's quiet show().
   const bump = useCallback(() => requestAnimationFrame(place), [place]);
 
+  // The kit's brush reveal: one paint stroke sweeps the brush on, once per visit (1.55 s, power2.inOut, as in app.js).
+  // The 44 waits, then fades in whole, so nothing traces itself like a drawing.
+  useEffect(() => {
+    const r = root.current, ink = r?.querySelector<SVGPathElement>('#ink'); if (!r || !ink) return;
+    let painted = false; try { painted = sessionStorage.getItem('v44-painted') === 'yes'; sessionStorage.setItem('v44-painted', 'yes'); } catch { /* private mode */ }
+    if (painted || stillRef.current) return;
+    const marks = r.querySelectorAll('.logo .cls-3, .logo .cls-4');
+    const tl = gsap.timeline();
+    tl.set(marks, { opacity: 0 }).fromTo(ink, { strokeDasharray: 6600, strokeDashoffset: 6600 }, { strokeDashoffset: 0, duration: 1.55, delay: 0.12, ease: 'power2.inOut' })
+      .to(marks, { opacity: 1, duration: 0.45, ease: EASE, clearProps: 'opacity' }, '-=0.35');
+    return () => { tl.progress(1).kill(); };
+  }, []);
   useEffect(() => { document.documentElement.classList.add('v44-doc'); return () => document.documentElement.classList.remove('v44-doc'); }, []);
   useLayoutEffect(() => { align(); }, [role, align]);
 
