@@ -10,4 +10,5 @@ export default function Terms() { return <Legal title="Terms" parts={[
   ['Reviews and messages', ['Be honest and be civil. We remove content that is false, hateful, threatening or illegal, and we can close accounts that post it. Use the report button on any listing, review or message. We look at reports within 24 hours.']],
   ['Limits', ['We check some facts about businesses, but we do not guarantee their work. To the extent Texas law allows, our liability is limited to what you paid Venue 44 for the order in question.']],
   ['Changes', ['If we change these terms in a way that affects you, we will email you first.']],
+  ['Who runs Venue 44', ['Venue 44 is operated by A Squared Holdings. Questions about these terms: hello@venue44.com.']],
 ]} />; }
