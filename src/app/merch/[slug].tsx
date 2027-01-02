@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { MerchProductPage as KitMerchProductPage } from '../../exp/more';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -11,7 +13,7 @@ import { Btn, Chips, Empty, Loading, Notice, Page, Problem, T, useWide, Wrap } f
 import { Shot, type MerchProduct } from './index';
 
 type Data = { product: MerchProduct; colors: { name: string; image: string }[]; sizes: string[]; designer: boolean };
-export default function MerchProductPage() {
+function MerchProductPage() {
   const { slug } = useLocalSearchParams<{ slug: string }>(), wide = useWide(), { user } = useSession(), a = useAction();
   const { data, error, reload } = useApi<Data>(`/merch/products/${slug}`), [look, setLook] = useState('');
   if (error && error.status === 404) return <Page><Wrap><Empty title="We don’t make that right now"><Btn to="/merch">See event merch</Btn></Empty></Wrap></Page>;
@@ -34,3 +36,5 @@ export default function MerchProductPage() {
     </Wrap></Page>
   );
 }
+
+export default onWeb ? KitMerchProductPage : MerchProductPage;

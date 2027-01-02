@@ -1,3 +1,5 @@
+import { web as onWeb } from '../../brand/theme';
+import { Merch as KitMerch } from '../../exp/more';
 import { Image } from 'expo-image';
 import { View } from 'react-native';
 import { c } from '../../brand/theme';
@@ -11,7 +13,7 @@ export type MerchProduct = { slug: string; name: string; blurb: string; priceCen
 export type MyDesign = { id: string; status: string; saved: boolean; lines: { label: string; quantity: number }[]; quotedCents: number; createdAt: string; product: { slug: string; name: string } };
 export const Shot = ({ src, size, label }: { src: string; size: number; label: string }) => <View style={{ width: '100%', height: size, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>{src ? <Image source={{ uri: src }} alt={label} accessibilityLabel={label} contentFit="contain" transition={240} style={{ width: '88%', height: '88%' }} /> : null}</View>;
 
-export default function Merch() {
+function Merch() {
   const { data, error, reload } = useApi<{ products: MerchProduct[]; designer: boolean }>('/merch'), { user } = useSession(), mine = useApi<{ designs: MyDesign[] }>(user ? '/merch/designs' : null), wide = useWide();
   const open = (mine.data?.designs ?? []).filter((d) => d.status !== 'cancelled');
   return (
@@ -25,3 +27,5 @@ export default function Merch() {
     </Page>
   );
 }
+
+export default onWeb ? KitMerch : Merch;

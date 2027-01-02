@@ -2,12 +2,13 @@
    Wording is unchanged from the old screens; only the look moved. */
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { api } from '../lib/api';
+import { api, useApi } from '../lib/api';
 import { useSession } from '../lib/session';
 import { CATEGORIES, EVENT_TYPES, eventType, LAUNCH_ZIP } from '../shared/catalog';
+import { MERCH_LEAD_DAYS, MERCH_STATUS } from '../shared/merch';
 import { addDays, todayCentral, zipCity } from '../shared/rules';
 import { useScreen } from './frame.web';
-import { A, Actions, BackBar, Btn, Field, Note, Title } from './ui.web';
+import { A, Actions, BackBar, Btn, Field, goTo, Icon, Item, money, Note, Stack, Title } from './ui.web';
 
 const dollarsOf = (v: string) => Math.round(Number(String(v ?? '').replace(/[^\d.]/g, '')) * 100) || 0;
 
@@ -93,3 +94,41 @@ export function Insurance() {
   </>;
 }
 
+
+/* ---------- Event merch (the designer itself keeps the wide page: Printful's tool needs the room) ---------- */
+type MerchProduct = { slug: string; name: string; blurb: string; priceCents: number; technique: string; image: string };
+type MyDesign = { id: string; status: string; saved: boolean; lines: { label: string; quantity: number }[]; quotedCents: number; product: { slug: string; name: string } };
+export function Merch() {
+  const { data, error } = useApi<{ products: MerchProduct[]; designer: boolean }>('/merch'), { user } = useSession(), mine = useApi<{ designs: MyDesign[] }>(user ? '/merch/designs' : null);
+  useScreen('merch', Boolean(data || error));
+  const open = (mine.data?.designs ?? []).filter((d) => d.status !== 'cancelled');
+  return <>
+    <BackBar to="/print" num="Merch" />
+    <Title k="Print shop" t={data && !data.products.length ? 'Event merch opens soon.' : 'Event merch.'} d={data && !data.products.length ? 'We’re setting final prices with our printer. The print shop is open now.' : 'Shirts, hoodies, hats, totes, mugs and stickers with your event on them. Design it yourself on the real product, see it before it prints, and we ship it to your door.'} />
+    {error ? <Note>{error.message}</Note> : !data ? <Note>Looking…</Note> : !data.products.length ? <Actions><Btn to="/print">See the print shop</Btn></Actions> : <>
+      {open.length ? <><div className="eyebrow" style={{ marginTop: 26 }}>Your designs</div><Stack>{open.map((d) => <Item key={d.id} to={`/merch/design/${d.id}`} icon="edit" t={`${d.product.name} · ${d.status === 'designing' ? (d.saved ? 'Saved, choose sizes' : 'Not saved yet') : MERCH_STATUS[d.status] ?? d.status}`} d={d.lines.length ? `${d.lines.reduce((a, l) => a + l.quantity, 0)} pieces, ${money(d.quotedCents)} before shipping and tax` : 'Pick up where you left off'} />)}</Stack></> : null}
+      <Stack>{data.products.map((p) => <a key={p.slug} className="btn item" href={`/merch/${p.slug}`} onClick={(e) => { e.preventDefault(); goTo(`/merch/${p.slug}`); }}>{p.image ? <img src={p.image} alt="" style={{ background: '#fff' }} /> : <Icon k="photo" size={22} />}<span><strong>{p.name} · {money(p.priceCents)} each</strong><small>{p.blurb}</small></span><Icon k="right" size={17} /></a>)}</Stack>
+      <Note>Made and shipped by Printful for Venue 44. Product photos from Printful’s catalog.</Note>
+    </>}
+  </>;
+}
+export function MerchProductPage() {
+  const { slug } = useLocalSearchParams<{ slug: string }>(), { user } = useSession();
+  const { data, error } = useApi<{ product: MerchProduct; colors: { name: string; image: string }[]; sizes: string[]; designer: boolean }>(`/merch/products/${slug}`);
+  const [look, setLook] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useScreen(`merch-${slug}`, Boolean(data || error));
+  if (error && !data) return <><BackBar to="/merch" /><Title k="Event merch" t="We don’t make that right now." /><Actions><Btn to="/merch">See event merch</Btn></Actions></>;
+  if (!data) return <div className="loading"><Title k="Event merch" t="One moment" /></div>;
+  const p = data.product, shown = data.colors.find((x) => x.name === look) ?? data.colors[0];
+  const start = async () => { setBusy(true); setErr(''); try { const r = await api<{ id: string }>('/merch/designs', { body: { slug: p.slug } }); goTo(`/merch/design/${r.id}`); } catch (e) { setErr((e as Error).message); setBusy(false); } };
+  return <>
+    <BackBar to="/merch" num={p.technique} />
+    <Title k={`Event merch · ${money(p.priceCents)} each`} t={p.name} d={p.blurb} />
+    {shown?.image ? <img src={shown.image} alt={`${p.name}, ${shown.name}`} style={{ width: '100%', aspectRatio: '1', objectFit: 'contain', background: '#fff', borderRadius: 19, marginTop: 20, display: 'block' }} /> : null}
+    {data.colors.length > 1 ? <div className="fields"><label className="full">{`${data.colors.length} colors`}<select value={shown?.name ?? ''} onChange={(e) => setLook(e.target.value)}>{data.colors.map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}</select></label></div> : null}
+    <Note>{data.sizes.length > 1 ? `Sizes ${data.sizes[0]} to ${data.sizes[data.sizes.length - 1]}. You pick colors, sizes and how many in the next step. ` : ''}Plan on about {MERCH_LEAD_DAYS} days from your yes to your door. We email a mockup first, and nothing is made until you approve it.</Note>
+    {err ? <p className="error" role="alert">{err}</p> : null}
+    {!data.designer ? <><Note>The online designer opens soon. Tell us what you want and we’ll design it with you.</Note><Actions><Btn to={`/start?note=${encodeURIComponent(`Event merch: ${p.name}`)}`}>Ask for a quote</Btn></Actions></>
+      : <Actions>{user ? <Btn busy={busy} onClick={start}>Start designing</Btn> : <Btn to={`/sign-in?next=/merch/${p.slug}`}>Sign in to design</Btn>}</Actions>}
+  </>;
+}
