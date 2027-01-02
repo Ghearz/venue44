@@ -4,7 +4,7 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { useFonts } from 'expo-font';
-import { Slot, Stack, usePathname } from 'expo-router';
+import { Slot, Stack, usePathname, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -19,7 +19,7 @@ import { Header, Tabs } from '../ui/shell';
 if (!web) void SplashScreen.preventAutoHideAsync();
 export default function Layout() {
   const [loaded, failed] = useFonts({ SmoochSans_900Black, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
-  const ready = loaded || Boolean(failed), kit = isKitPath(usePathname());
+  const ready = loaded || Boolean(failed), segments = useSegments() as string[], kit = isKitPath(usePathname()) || segments[0] === '+not-found';
   useEffect(() => { if (ready && !web) void SplashScreen.hideAsync(); }, [ready]);
   // The kit's pages bring their own fonts, so they don't wait for the app's.
   if (!ready && !(web && kit)) return <View style={{ flex: 1, backgroundColor: c.deep }} />;

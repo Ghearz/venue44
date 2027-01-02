@@ -1,3 +1,5 @@
+import { web as onWeb } from '../brand/theme';
+import { Start as KitStart } from '../exp/more';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -9,7 +11,7 @@ import { addDays, todayCentral, zipCity } from '../shared/rules';
 import { Btn, cents, Chip, Chips, DateField, Empty, Field, Go, Notice, Page, Row, T, Toggle, Wrap } from '../ui/kit';
 
 /** "Plan my event": a person at Venue 44 reads it and gets back to them. Works with no account and no businesses listed yet. */
-export default function Start() {
+function Start() {
   const p = useLocalSearchParams<{ type?: string; date?: string; guests?: string; zip?: string; need?: string; note?: string }>(), { user } = useSession(), a = useAction();
   const [name, setName] = useState(user?.name ?? ''), [email, setEmail] = useState(user?.email ?? ''), [phone, setPhone] = useState(user?.phone ?? '');
   const [type, setType] = useState(p.type && EVENT_TYPES.some((e) => e.id === p.type) ? p.type : 'wedding'), [date, setDate] = useState(p.date ?? ''), [guests, setGuests] = useState(p.guests ?? ''), [zip, setZip] = useState(p.zip ?? LAUNCH_ZIP);
@@ -45,3 +47,5 @@ export default function Start() {
     </Wrap></Page>
   );
 }
+
+export default onWeb ? KitStart : Start;
