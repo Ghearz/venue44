@@ -28,7 +28,7 @@ let got = 0;
 async function load(path: string, total: number) {
   const r = await real(path); if (!r.ok || !r.body) throw new Error(`${path} ${r.status}`);
   const parts: Uint8Array[] = [], reader = r.body.getReader();
-  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; note.textContent = `Opening the doors, ${Math.min(99, Math.round((got / total) * 100))}%`; }
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; note.textContent = `Setting up your test drive, ${Math.min(99, Math.round((got / total) * 100))}%`; }
   return new Blob(parts as BlobPart[]);
 }
 async function main() {
@@ -47,11 +47,13 @@ async function main() {
     config: { url: 'https://venue44.com', testPayments: true, showCodes: true, secureCookies: false, adminEmails: ['staff@example.com'], reviewLogin: null, jobSecret: '', insuranceUrl: '' } };
   const api = createApp(deps), files = new Map<string, string>();
   let token = '';
+  const who: Record<string, string> = {};
   /* One wedding, so each side opens with something in it: a host, their shop, and the driver on the way. */
   const story = async () => {
     const ask = async (as: string, url: string, body?: unknown) => { const r = await api.request('/api' + url, { method: body ? 'POST' : 'GET', headers: { 'x-venue44': 'native', 'content-type': 'application/json', authorization: `Bearer ${as}` }, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw new Error(`${url} ${r.status} ${await r.text()}`); return r.json(); };
     const enter = async (email: string, name: string) => { const { code } = await ask('', '/auth/code', { email }); return (await ask('', '/auth/verify', { email, code, name })).token as string; };
     const host = await enter('host@example.com', 'Nina Reyes'), shop = await enter('owner@example.com', 'Sam Owner'), driver = await enter('driver@example.com', 'Marcus Webb');
+    Object.assign(who, { host, shop, driver });
     const today = todayCentral(), date = addDays(today, 7 + ((6 - new Date(today + 'T12:00:00Z').getUTCDay() + 7) % 7));
     const e = await ask(host, '/events', { type: 'wedding', title: 'Nina and Theo', date, guests: 120, zip: '75034', budgetCents: 1200000 });
     const elm = await ask(host, '/businesses/elm-lane-rentals'), item = (n: string) => elm.items.find((i: any) => i.name.startsWith(n)).id;
@@ -78,6 +80,13 @@ async function main() {
   Element.prototype.setAttribute = function (k, v) { attr.call(this, k, k === 'src' ? files.get(v) ?? v : v); };
   w.open = (u: string) => { const f = files.get(new URL(u, 'https://venue44.com').pathname); if (f) { const a = document.createElement('a'); a.href = f; a.target = '_blank'; a.click(); } return null; };
   document.getElementById('door')!.remove();
+  /* Test-drive bar: jump between the three sides, or start fresh to walk through joining. Nothing leaves this page. */
+  const go = (path: string, as: string) => { token = as; w.__hist.pushState(null, '', path); window.dispatchEvent(new Event('v44-refresh')); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); };
+  const bar = document.createElement('nav'); bar.id = 'drive'; bar.setAttribute('aria-label', 'Test drive');
+  const pick = (label: string, path: string, as: () => string) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => { bar.querySelectorAll('button').forEach((x) => x.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); go(path, as()); }; return b; };
+  const tag = document.createElement('span'); tag.textContent = 'Test drive';
+  bar.append(tag, pick('Host', '/plan', () => who.host ?? ''), pick('Vendor', '/business/dashboard', () => who.shop ?? ''), pick('Driver', '/driver', () => who.driver ?? ''), pick('New vendor', '/business', () => ''), pick('New driver', '/driver', () => ''));
+  document.body.append(bar);
   for (const src of JSON.parse(document.body.dataset.scripts!)) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = no; document.body.append(t); });
 }
 main().catch((e) => { console.error(e); note.textContent = 'The preview could not start in this browser. Try Chrome or Safari on a computer.'; });

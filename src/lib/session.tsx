@@ -11,6 +11,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me>(empty), [ready, setReady] = useState(false);
   const refresh = useCallback(async () => { try { setMe(await api<Me>('/me')); } catch { /* browsing works signed out */ } setReady(true); }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  /* The in-browser preview switches who is signed in and asks for a fresh look. */
+  useEffect(() => { if (typeof window === 'undefined' || !window.addEventListener) return; const on = () => void refresh(); window.addEventListener('v44-refresh', on); return () => window.removeEventListener('v44-refresh', on); }, [refresh]);
   const value = useMemo(() => ({
     ...me, ready, refresh,
     signOut: async () => { try { await api('/auth/signout', { method: 'POST' }); } finally { await setToken(null); setMe({ ...empty, meta: me.meta }); } },
